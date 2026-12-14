@@ -46,6 +46,17 @@ button.link{border:0;background:transparent;color:var(--acc);padding:0;min-heigh
 .set{margin-top:10px;font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 select{font:inherit;font-size:14px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0 6px}
 .err{color:light-dark(#a33a2a,#f0a090)}
+body.pip{padding:0;display:block;min-height:0}
+body.pip #app{max-width:none}
+body.pip .card{border:0;border-radius:0}
+body.pip .body{padding:8px 12px 2px;gap:4px}
+body.pip .word{font-size:26px}
+body.pip .read .h{font-size:15px}
+body.pip .acts{padding:6px 12px 8px}
+body.pip .acts button,body.pip .mean button{min-height:34px}
+body.pip .foot,body.pip .dots,body.pip .set,body.pip .tags{display:none}
+body.pip .mini{border-radius:0}
+.pipmsg{margin-top:8px;font-size:13px;color:var(--mut)}
 @keyframes pop{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
 .card.pop{animation:pop .35s ease-out}
 @media (prefers-reduced-motion:reduce){.card{transition:none}.card.pop{animation:none}}
@@ -217,7 +228,12 @@ function render() {
   sel2.addEventListener('change', () => setNotify(+sel2.value));
   const row2 = el('div', 'set'); row2.append(lab2, sel2);
   if (S.notify > 0 && S.nmsg) row2.append(el('span', S.nerr ? 'err' : '', S.nmsg));
-  app.append(set, row2);
+  if (!pipWin) {
+    const row3 = el('div', 'set');
+    row3.append(btn('항상 위에 띄우기', '', openPip), el('span', '', '작은 창이 다른 창 위에 계속 떠 있어요'));
+    if (S.pipMsg) row3.append(el('div', 'pipmsg err', S.pipMsg));
+    app.append(set, row2, row3);
+  } else app.append(set, row2);
 }
 function setHide(v) { S.hideMean = v; try { localStorage.setItem('jp-hide-mean', v ? '1' : '0'); } catch (e) {} render(); }
 
@@ -264,10 +280,31 @@ async function setNotify(v) {
 let idleT, rotT;
 function wake() { S.poppedOpen = false; clearTimeout(popT); if (S.idle) { S.idle = false; render(); } clearTimeout(idleT); idleT = setTimeout(() => { S.idle = true; render(); }, 20000); }
 function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.hidden) { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
-document.addEventListener('keydown', e => {
+function onKey(e) {
   if (e.target && /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'ArrowRight') { wake(); go(1); } else if (e.key === 'ArrowLeft') { wake(); go(-1); } else if (e.key === 'Escape') { S.poppedOpen = false; clearTimeout(popT); S.hidden = !S.hidden; render(); }
-});
+}
+document.addEventListener('keydown', onKey);
+
+let pipWin = null;
+async function openPip() {
+  if (!('documentPictureInPicture' in window)) { S.pipMsg = '이 크롬에서는 항상 위에 띄우기를 쓸 수 없어요. 크롬을 최신 버전으로 업데이트하면 돼요.'; render(); return; }
+  if (pipWin) { pipWin.focus(); return; }
+  try {
+    pipWin = await documentPictureInPicture.requestWindow({ width: 320, height: 250 });
+  } catch (e) { pipWin = null; S.pipMsg = '작은 창을 열지 못했어요. 버튼을 한 번 더 눌러 주세요.'; render(); return; }
+  document.head.querySelectorAll('style, link[rel=stylesheet]').forEach(n => pipWin.document.head.append(n.cloneNode(true)));
+  pipWin.document.title = '메모';
+  pipWin.document.body.classList.add('pip');
+  pipWin.document.body.append(app);
+  pipWin.document.addEventListener('keydown', onKey);
+  S.hideMeanBefore = S.hideMean; S.hideMean = true; S.hidden = false; S.more = false; S.pipMsg = '';
+  pipWin.addEventListener('pagehide', () => {
+    document.body.append(app); pipWin = null;
+    S.hideMean = S.hideMeanBefore; render();
+  });
+  render();
+}
 
 function fail(text) { app.replaceChildren(); const m = el('div', 'msg'); m.append(el('div', '', text)); m.append(btn('다시 불러오기', '', start), btn('주소 바꾸기', '', () => setup())); app.append(m); }
 function setup(msg) {
