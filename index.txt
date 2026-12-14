@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일본어 카드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceef1,#16181b);--card:light-dark(#ffffff,#202327);--ink:light-dark(#24282c,#e6e8ea);--mut:light-dark(#5b6167,#a3a9b0);--line:light-dark(#dde1e5,#33383e);--soft:light-dark(#f4f5f7,#2a2e33);--acc:light-dark(#2f5d8a,#8fb3d9);--acc-ink:light-dark(#ffffff,#10161d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Noto Sans KR','Noto Sans JP',system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:16px}
+.jp{font-family:'Noto Sans JP','Noto Sans KR',sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--card);min-height:40px;padding:0 12px}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.ghost{border:0;background:transparent;color:var(--mut);min-width:40px;padding:0 8px}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+button.link{border:0;background:transparent;color:var(--acc);padding:0;min-height:36px}
+#app{width:100%;max-width:420px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;transition:opacity .4s}
+.card.dim{opacity:.5}.card.dim:hover{opacity:1}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 4px 4px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut)}
+.bar .nav{display:flex;align-items:center}
+.body{padding:14px 16px 6px;display:flex;flex-direction:column;gap:6px}
+.tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--mut)}
+.tag{border:1px solid var(--line);border-radius:4px;padding:0 6px}
+.word{font-size:32px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.read{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.read .h{font-size:17px}.read .s{color:var(--mut);font-size:14px}
+.mean{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--soft);border-radius:6px;padding:4px 4px 4px 10px;min-height:44px}
+.mean span{font-size:14px}.mean .hid{color:var(--mut)}
+.mean button{flex:none;min-height:36px;font-size:13px}
+.more{padding:0 16px 6px;display:flex;flex-direction:column;gap:8px}
+.kan{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.k{display:grid;grid-template-columns:32px 40px minmax(0,1fr);gap:6px;align-items:center;font-size:13px}
+.k .c{font-size:22px}.k .n{color:var(--mut)}
+.ex{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ex .ko{color:var(--mut);font-size:13px}
+.memo{border-top:1px solid var(--line);padding-top:8px;font-size:13px;color:var(--mut)}
+.acts{display:flex;gap:8px;padding:8px 16px 10px}.acts button{flex:1}
+.foot{display:flex;justify-content:space-between;gap:8px;padding:0 16px 12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.dots{display:flex;gap:3px;padding:0 16px 10px}.dots i{flex:1;height:3px;border-radius:2px;background:var(--line)}.dots i.on{background:var(--acc)}
+.mini{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 14px;font-size:13px;color:var(--mut)}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;font-size:14px;display:flex;flex-direction:column;gap:10px}
+.set{margin-top:10px;font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select{font:inherit;font-size:14px;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0 6px}
+.err{color:light-dark(#a33a2a,#f0a090)}
+@keyframes pop{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+.card.pop{animation:pop .35s ease-out}
+@media (prefers-reduced-motion:reduce){.card{transition:none}.card.pop{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"><div class="msg">일본어 단어장을 불러오는 중이에요…</div></div>
+<script>
+{
+const GAPS = [0, 1, 3, 7, 14, 30];
+const app = document.getElementById('app');
+const S = { cards: [], order: [], pos: 0, more: false, hidden: false, idle: false, note: '', noteErr: false, mcp: null, rotate: 3, hideMean: false, notify: 0, nmsg: '' };
+try { S.hideMean = localStorage.getItem('jp-hide-mean') === '1'; const r = localStorage.getItem('jp-rotate'); if (r !== null) S.rotate = +r; const n = localStorage.getItem('jp-notify'); if (n !== null) S.notify = +n; } catch (e) {}
+
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => ymd(new Date());
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+const stamp = () => { const d = new Date(); return ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(label, cls, fn, aria) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', e => { e.stopPropagation(); wake(); fn(); }); return b; }
+
+function rows(p) {
+  if (p == null) return [];
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { return []; } }
+  if (Array.isArray(p)) { for (const x of p) { if (x && typeof x.text === 'string') { const r = rows(x.text); if (r.length) return r; } } return []; }
+  if (Array.isArray(p.values)) return p.values;
+  if (p.content) return rows(p.content);
+  if (p.structuredContent) return rows(p.structuredContent);
+  return [];
+}
+let API = '';
+try { API = localStorage.getItem('jp-api') || ''; } catch (e) {}
+async function api(body) {
+  const r = body ? await fetch(API, { method: 'POST', body: JSON.stringify(body) }) : await fetch(API + '?t=' + Date.now());
+  const j = await r.json();
+  if (!j || !j.ok) throw new Error((j && j.error) || 'api');
+  return j;
+}
+
+function kindOf(word, kind) {
+  if (kind === '표현') return '표현';
+  if (/[一-鿿々]/.test(word)) return '한자';
+  if (/[゠-ヿ]/.test(word) && !/[ぁ-ゖ]/.test(word.replace(/[〜~]/g, ''))) return '가타카나';
+  return '히라가나';
+}
+function parseKanji(s) {
+  if (!s) return { list: [], special: '' };
+  let special = '';
+  const m = s.match(/\(([^()]*특별 읽기[^()]*)\)/); if (m) special = m[1];
+  const list = [];
+  for (const part of s.split(' · ')) {
+    const t = part.replace(/\([^()]*\)/g, '').trim();
+    const k = t.match(/^(\S)\s+(\d+)획\s+(\S+)\s*(.*)$/);
+    if (!k) continue;
+    const [on, kun] = k[3].includes('/') ? k[3].split('/') : [k[3], ''];
+    list.push({ ch: k[1], n: k[2] + '획', on: on || '', kun: kun || '', ko: k[4] || '' });
+  }
+  return { list, special };
+}
+const split2 = s => (s || '').split(/\s\/\s/).map(x => x.trim()).filter(Boolean);
+
+function build(src, rec) {
+  const st = {};
+  rec.forEach((r, i) => { if (r && r[0]) st[i + 2] = { step: +r[3] || 0, next: r[4] || '', last: r[5] || '', res: r[6] || '', ok: +r[7] || 0, ng: +r[8] || 0 }; });
+  S.cards = [];
+  src.forEach((r, i) => {
+    if (!r || !r[0]) return;
+    const row = i + 2;
+    const kj = parseKanji(r[8]);
+    S.cards.push({ row, word: r[0], read: r[1] || '', roma: r[2] || '', kind: kindOf(r[0], r[3]), pos: r[4] || '', mean: r[5] || '', ex: split2(r[6]), exKo: split2(r[7]), kanji: kj.list, special: kj.special, memo: r[13] || '', st: st[row] || null });
+  });
+  order();
+}
+function order() {
+  const t = today();
+  const due = [], fresh = [], later = [];
+  S.cards.forEach((c, i) => { if (!c.st) fresh.push(i); else if (!c.st.next || c.st.next <= t) due.push(i); else later.push(i); });
+  due.sort((a, b) => (S.cards[a].st.next || '').localeCompare(S.cards[b].st.next || ''));
+  later.sort((a, b) => S.cards[a].st.next.localeCompare(S.cards[b].st.next));
+  S.order = due.concat(fresh, later);
+  S.counts = { due: due.length, fresh: fresh.length, later: later.length };
+  S.pos = 0;
+}
+const cur = () => S.cards[S.order[S.pos]];
+function go(d) { if (!S.order.length) return; S.pos = (S.pos + d + S.order.length) % S.order.length; S.more = false; render(); }
+
+async function mark(ok) {
+  const c = cur(); if (!c) return;
+  const prev = c.st ? Object.assign({}, c.st) : null;
+  const step = ok ? Math.min((prev ? prev.step : 0) + 1, 5) : 0;
+  const next = ok ? addDays(GAPS[step]) : today();
+  const when = stamp();
+  c.st = { step, next, last: when, res: ok ? '알아요' : '몰라요', ok: (prev ? prev.ok : 0) + (ok ? 1 : 0), ng: (prev ? prev.ng : 0) + (ok ? 0 : 1) };
+  const label = ok ? '단계 ' + step + ', ' + (GAPS[step] === 1 ? '내일' : GAPS[step] + '일 뒤') + ' 다시 나와요' : '단계 0, 잠시 뒤 다시 나와요';
+  S.note = c.word + ' · ' + label + ' · 기록 중…'; S.noteErr = false;
+  const idx = S.order[S.pos];
+  S.order.splice(S.pos, 1);
+  if (!ok) S.order.splice(Math.min(S.pos + 5, S.order.length), 0, idx); else S.order.push(idx);
+  if (S.pos >= S.order.length) S.pos = 0;
+  S.more = false; render();
+  try {
+    await api({ row: c.row, word: c.word, read: c.read, mean: c.mean, step: c.st.step, next: c.st.next, last: c.st.last, res: c.st.res, okCount: c.st.ok, ngCount: c.st.ng });
+    S.note = c.word + ' · ' + label + ' · 기록했어요';
+  } catch (e) {
+    c.st = prev;
+    S.note = c.word + ' 기록이 시트에 저장되지 않았어요. 다시 눌러 주세요.'; S.noteErr = true;
+  }
+  render();
+}
+
+function render() {
+  app.replaceChildren();
+  if (S.hidden) {
+    const m = el('div', 'mini'); m.append(el('span', '', '메모 · ' + (new Date().getMonth() + 1) + '/' + new Date().getDate()), btn('열기', '', () => { S.hidden = false; render(); }));
+    app.append(m); return;
+  }
+  const c = cur();
+  if (!c) { app.append(el('div', 'msg', '시트에 단어가 없어요.')); return; }
+  const card = el('div', 'card' + (S.idle && !S.more && !S.popping ? ' dim' : '') + (S.popping ? ' pop' : '')); S.popping = false;
+  const bar = el('div', 'bar');
+  const st = c.st;
+  const where = st ? (st.next && st.next <= today() ? '복습 · 단계 ' + st.step : '단계 ' + st.step + ' · 다음 ' + st.next.slice(5).replace('-', '/')) : '새 단어';
+  bar.append(el('span', '', (S.pos + 1) + '/' + S.order.length + ' · ' + where));
+  const nav = el('div', 'nav');
+  nav.append(btn('‹', 'ghost', () => go(-1), '이전 카드'), btn('›', 'ghost', () => go(1), '다음 카드'), btn('–', 'ghost', () => { S.hidden = true; render(); }, '창 숨기기'));
+  bar.append(nav);
+  const body = el('div', 'body');
+  const tags = el('div', 'tags'); tags.append(el('span', 'tag', c.special ? '특별 읽기' : c.kind)); if (c.pos) tags.append(el('span', '', c.pos));
+  const read = el('div', 'read'); read.append(el('span', 'h jp', c.read), el('span', 's', '/'), el('span', 's', c.roma));
+  const mean = el('div', 'mean');
+  if (S.hideMean) mean.append(el('span', 'hid', '뜻을 떠올려 보세요'), btn('뜻 보기', '', () => setHide(false)));
+  else mean.append(el('span', '', c.mean), btn('뜻 숨기기', '', () => setHide(true)));
+  const hasMore = c.kanji.length || c.ex.length || c.memo;
+  body.append(tags, el('div', 'word jp', c.word), read, mean);
+  if (hasMore) body.append(btn(S.more ? '한자·예문 접기' : '한자·예문 보기', 'link', () => { S.more = !S.more; render(); }));
+  card.append(bar, body);
+  if (S.more) {
+    const more = el('div', 'more');
+    if (c.kanji.length || c.special) {
+      const k = el('div', 'kan');
+      c.kanji.forEach(x => { const r = el('div', 'k'); r.append(el('span', 'c jp', x.ch), el('span', 'n', x.n), el('span', 'jp', '음 ' + (x.on || '–') + ' · 훈 ' + (x.kun || '–') + (x.ko ? ' · ' + x.ko : ''))); k.append(r); });
+      if (c.special) k.append(el('div', 'n', c.special));
+      more.append(k);
+    }
+    if (c.ex.length) {
+      const ex = el('div', 'ex');
+      c.ex.forEach((s, i) => { const d = el('div'); d.append(el('div', 'jp', s)); if (c.exKo[i]) d.append(el('div', 'ko', c.exKo[i])); ex.append(d); });
+      more.append(ex);
+    }
+    if (c.memo) more.append(el('div', 'memo', c.memo));
+    card.append(more);
+  }
+  const acts = el('div', 'acts'); acts.append(btn('몰라요 (다시)', '', () => mark(false)), btn('알아요', 'pri', () => mark(true)));
+  card.append(acts);
+  const foot = el('div', 'foot');
+  foot.append(el('span', S.noteErr ? 'err' : '', S.note || '복습 ' + S.counts.due + ' · 새 단어 ' + S.counts.fresh + ' · 나중에 ' + S.counts.later));
+  card.append(foot);
+  app.append(card);
+  const set = el('div', 'set'); const lab = el('label', '', '자동 넘김'); lab.htmlFor = 'rot';
+  const sel = el('select'); sel.id = 'rot';
+  [[0, '끄기'], [1, '1분'], [3, '3분'], [5, '5분']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.rotate) o.selected = true; sel.append(o); });
+  sel.addEventListener('change', () => { S.rotate = +sel.value; try { localStorage.setItem('jp-rotate', sel.value); } catch (e) {} timer(); });
+  set.append(lab, sel, el('span', '', '← → 넘기기 · Esc 숨기기'));
+  const lab2 = el('label', '', '알림으로 띄우기'); lab2.htmlFor = 'ntf';
+  const sel2 = el('select'); sel2.id = 'ntf';
+  [[0, '끄기'], [10, '10분마다'], [20, '20분마다'], [30, '30분마다'], [60, '1시간마다']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.notify) o.selected = true; sel2.append(o); });
+  sel2.addEventListener('change', () => setNotify(+sel2.value));
+  const row2 = el('div', 'set'); row2.append(lab2, sel2);
+  if (S.notify > 0 && S.nmsg) row2.append(el('span', S.nerr ? 'err' : '', S.nmsg));
+  app.append(set, row2);
+}
+function setHide(v) { S.hideMean = v; try { localStorage.setItem('jp-hide-mean', v ? '1' : '0'); } catch (e) {} render(); }
+
+let ntfT, popT;
+function notifyText(c) {
+  let t = c.word + '  ' + c.read + ' (' + c.roma + ')';
+  if (!S.hideMean) t += '\n' + c.mean;
+  return t.slice(0, 290);
+}
+async function sendNotify() {
+  if (!S.order.length) return;
+  S.pos = (S.pos + 1) % S.order.length; S.more = false; S.note = '';
+  const c = cur(); render();
+  if (S.popMode) {
+    S.hidden = false; S.popping = true; S.poppedOpen = true; render();
+    clearTimeout(popT); popT = setTimeout(() => { if (S.poppedOpen) { S.hidden = true; S.poppedOpen = false; render(); } }, 30000);
+    return;
+  }
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const n = new Notification(c.word + '  ' + c.read, { body: (c.roma + (S.hideMean ? '' : '\n' + c.mean)).slice(0, 290), silent: true, tag: 'jp-card' });
+      n.onclick = () => { window.focus(); S.hidden = false; render(); n.close(); };
+    }
+  } catch (e) { S.nmsg = '알림을 띄우지 못했어요.'; S.nerr = true; render(); }
+}
+async function setNotify(v) {
+  S.notify = v; S.nerr = false; S.nmsg = ''; S.popMode = false; clearTimeout(popT);
+  try { localStorage.setItem('jp-notify', String(v)); } catch (e) {}
+  clearInterval(ntfT);
+  if (v > 0) {
+    let ok = false;
+    {
+      try {
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') await Notification.requestPermission();
+        ok = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+      } catch (e) { ok = false; }
+      if (!ok) { S.popMode = true; ok = true; }
+    }
+    if (ok) { S.nmsg = S.popMode ? v + '분마다 접힌 카드가 펼쳐졌다가 30초 뒤 다시 접혀요.' : v + '분마다 다음 카드를 알림으로 띄워요.'; ntfT = setInterval(sendNotify, v * 60000); }
+    else S.nerr = true;
+  }
+  render();
+}
+let idleT, rotT;
+function wake() { S.poppedOpen = false; clearTimeout(popT); if (S.idle) { S.idle = false; render(); } clearTimeout(idleT); idleT = setTimeout(() => { S.idle = true; render(); }, 20000); }
+function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.hidden) { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
+document.addEventListener('keydown', e => {
+  if (e.target && /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') { wake(); go(1); } else if (e.key === 'ArrowLeft') { wake(); go(-1); } else if (e.key === 'Escape') { S.poppedOpen = false; clearTimeout(popT); S.hidden = !S.hidden; render(); }
+});
+
+function fail(text) { app.replaceChildren(); const m = el('div', 'msg'); m.append(el('div', '', text)); m.append(btn('다시 불러오기', '', start), btn('주소 바꾸기', '', () => setup())); app.append(m); }
+function setup(msg) {
+  app.replaceChildren();
+  const m = el('div', 'msg');
+  m.append(el('div', '', msg || '구글 시트 스크립트의 웹 앱 주소를 붙여 넣어 주세요. 이 주소는 이 컴퓨터에만 저장돼요.'));
+  const inp = el('input'); inp.type = 'url'; inp.placeholder = 'https://script.google.com/macros/s/.../exec'; inp.style.cssText = 'font:inherit;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%';
+  inp.value = API;
+  m.append(inp, btn('저장하고 불러오기', 'pri', () => { const v = inp.value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(v)) { setup('주소 모양이 달라요. https://script.google.com/macros/s/ 로 시작해서 /exec 로 끝나는 주소예요.'); return; } API = v; try { localStorage.setItem('jp-api', v); } catch (e) {} start(); }));
+  app.append(m);
+}
+async function start() {
+  if (!API) { setup(); return; }
+  app.replaceChildren(el('div', 'msg', '일본어 단어장을 불러오는 중이에요…'));
+  try {
+    const j = await api();
+    build(j.words || [], j.status || []);
+    if (!S.cards.length) { fail('단어장에서 단어를 읽지 못했어요.'); return; }
+    render(); wake(); timer();
+    if (S.notify > 0) {
+      if (!(typeof Notification !== 'undefined' && Notification.permission === 'granted')) { S.popMode = true; S.nmsg = S.notify + '분마다 접힌 카드가 펼쳐졌다가 30초 뒤 다시 접혀요.'; render(); }
+      else S.nmsg = S.notify + '분마다 다음 카드를 알림으로 띄워요.';
+      clearInterval(ntfT); ntfT = setInterval(sendNotify, S.notify * 60000);
+      render();
+    }
+  } catch (e) {
+    fail('시트를 읽지 못했어요. 잠시 뒤 다시 불러와 주세요.');
+  }
+}
+start();
+}
+</script>
+</body>
+</html>
