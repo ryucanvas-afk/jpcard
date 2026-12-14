@@ -57,6 +57,14 @@ body.pip .acts button,body.pip .mean button{min-height:34px}
 body.pip .foot,body.pip .dots,body.pip .set,body.pip .tags{display:none}
 body.pip .mini{border-radius:0}
 .pipmsg{margin-top:8px;font-size:13px;color:var(--mut)}
+.fil{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.fil button{min-height:34px;font-size:13px;padding:0 10px;color:var(--mut)}
+.fil button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:500}
+.fil select{min-height:34px;font-size:13px;margin-left:auto}
+.word.sent{font-size:22px;line-height:1.4}
+body.pip .fil{margin:0;padding:4px 8px;gap:3px;border-bottom:1px solid var(--line);background:var(--card)}
+body.pip .fil button,body.pip .fil select{min-height:28px;font-size:12px;padding:0 6px}
+body.pip .word.sent{font-size:18px}
 @keyframes pop{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
 .card.pop{animation:pop .35s ease-out}
 @media (prefers-reduced-motion:reduce){.card{transition:none}.card.pop{animation:none}}
@@ -67,9 +75,13 @@ body.pip .mini{border-radius:0}
 <script>
 {
 const GAPS = [0, 1, 3, 7, 14, 30];
+const MODES = ['단어', '표현', '문장'];
+const CATS = { '단어': ['명사', '외래어', '동사', '형용사', '부사', '기타'], '표현': ['인사', '맞장구·대답', '부탁·질문', '문형', '가게·식당', '기타'], '문장': [] };
+function wordCat(p) { p = p || ''; if (/외래어/.test(p)) return '외래어'; const f = p.split(/[·(]/)[0].trim(); if (f === '명사') return '명사'; if (f === '동사') return '동사'; if (/형용사/.test(f)) return '형용사'; if (f === '부사') return '부사'; return '기타'; }
+function exprCat(p) { p = p || ''; if (/가게|식당|편의점|카페|점원|술자리/.test(p)) return '가게·식당'; if (/부탁|질문/.test(p)) return '부탁·질문'; if (/문형/.test(p)) return '문형'; if (/맞장구|대답|승낙|사양|정정|동의|감상/.test(p)) return '맞장구·대답'; if (/인사/.test(p)) return '인사'; return '기타'; }
 const app = document.getElementById('app');
-const S = { cards: [], order: [], pos: 0, more: false, hidden: false, idle: false, note: '', noteErr: false, mcp: null, rotate: 3, hideMean: false, notify: 0, nmsg: '' };
-try { S.hideMean = localStorage.getItem('jp-hide-mean') === '1'; const r = localStorage.getItem('jp-rotate'); if (r !== null) S.rotate = +r; const n = localStorage.getItem('jp-notify'); if (n !== null) S.notify = +n; } catch (e) {}
+const S = { cards: [], order: [], pos: 0, more: false, hidden: false, idle: false, note: '', noteErr: false, mcp: null, rotate: 3, hideMean: false, notify: 0, nmsg: '', mode: '단어', cat: '', hasSent: false };
+try { S.hideMean = localStorage.getItem('jp-hide-mean') === '1'; const r = localStorage.getItem('jp-rotate'); if (r !== null) S.rotate = +r; const n = localStorage.getItem('jp-notify'); if (n !== null) S.notify = +n; const m = localStorage.getItem('jp-mode'); if (MODES.includes(m)) S.mode = m; S.cat = localStorage.getItem('jp-cat-' + S.mode) || ''; } catch (e) {}
 
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -120,22 +132,54 @@ function parseKanji(s) {
 }
 const split2 = s => (s || '').split(/\s\/\s/).map(x => x.trim()).filter(Boolean);
 
-function build(src, rec) {
+function stMap(rec) {
   const st = {};
-  rec.forEach((r, i) => { if (r && r[0]) st[i + 2] = { step: +r[3] || 0, next: r[4] || '', last: r[5] || '', res: r[6] || '', ok: +r[7] || 0, ng: +r[8] || 0 }; });
+  (rec || []).forEach((r, i) => { if (r && r[0]) st[i + 2] = { step: +r[3] || 0, next: r[4] || '', last: r[5] || '', res: r[6] || '', ok: +r[7] || 0, ng: +r[8] || 0 }; });
+  return st;
+}
+function build(src, rec, sents, srec) {
+  const st = stMap(rec), sst = stMap(srec);
   S.cards = [];
   src.forEach((r, i) => {
     if (!r || !r[0]) return;
     const row = i + 2;
     const kj = parseKanji(r[8]);
-    S.cards.push({ row, word: r[0], read: r[1] || '', roma: r[2] || '', kind: kindOf(r[0], r[3]), pos: r[4] || '', mean: r[5] || '', ex: split2(r[6]), exKo: split2(r[7]), kanji: kj.list, special: kj.special, memo: r[13] || '', st: st[row] || null });
+    const type = r[3] === '표현' ? '표현' : '단어';
+    S.cards.push({ type, cat: type === '표현' ? exprCat(r[4]) : wordCat(r[4]), row, word: r[0], read: r[1] || '', roma: r[2] || '', kind: kindOf(r[0], r[3]), pos: r[4] || '', mean: r[5] || '', ex: split2(r[6]), exKo: split2(r[7]), kanji: kj.list, special: kj.special, memo: r[13] || '', st: st[row] || null });
+  });
+  S.hasSent = Array.isArray(sents);
+  (sents || []).forEach((r, i) => {
+    if (!r || !r[0]) return;
+    const row = i + 2;
+    S.cards.push({ type: '문장', cat: '', row, word: r[0], read: r[1] || '', roma: r[2] || '', kind: '문장', pos: '', key: r[4] || '', mean: r[3] || '', hint: r[5] || '', ex: [], exKo: [], kanji: [], special: '', memo: r[13] || '', st: sst[row] || null });
   });
   order();
+}
+const inMode = c => c.type === S.mode && (!S.cat || c.cat === S.cat);
+function setMode(m) { S.mode = m; S.cat = ''; try { localStorage.setItem('jp-mode', m); S.cat = localStorage.getItem('jp-cat-' + m) || ''; } catch (e) {} if (S.cat && !CATS[m].includes(S.cat)) S.cat = ''; S.more = false; S.note = ''; order(); render(); }
+function setCat(v) { S.cat = v; try { localStorage.setItem('jp-cat-' + S.mode, v); } catch (e) {} S.more = false; S.note = ''; order(); render(); }
+function filters() {
+  const f = el('div', 'fil');
+  MODES.forEach(m => {
+    const n = S.cards.filter(c => c.type === m).length;
+    const b = btn(m + ' ' + (m === '문장' && !S.hasSent ? '–' : n), '', () => setMode(m));
+    b.setAttribute('aria-pressed', S.mode === m ? 'true' : 'false');
+    f.append(b);
+  });
+  if (CATS[S.mode].length) {
+    const sel = el('select'); sel.setAttribute('aria-label', '분류');
+    const all = S.cards.filter(c => c.type === S.mode);
+    const o0 = el('option', '', '전체 ' + all.length); o0.value = ''; sel.append(o0);
+    CATS[S.mode].forEach(k => { const n = all.filter(c => c.cat === k).length; if (!n) return; const o = el('option', '', k + ' ' + n); o.value = k; if (k === S.cat) o.selected = true; sel.append(o); });
+    sel.addEventListener('change', () => setCat(sel.value));
+    f.append(sel);
+  }
+  return f;
 }
 function order() {
   const t = today();
   const due = [], fresh = [], later = [];
-  S.cards.forEach((c, i) => { if (!c.st) fresh.push(i); else if (!c.st.next || c.st.next <= t) due.push(i); else later.push(i); });
+  S.cards.forEach((c, i) => { if (!inMode(c)) return; if (!c.st) fresh.push(i); else if (!c.st.next || c.st.next <= t) due.push(i); else later.push(i); });
   due.sort((a, b) => (S.cards[a].st.next || '').localeCompare(S.cards[b].st.next || ''));
   later.sort((a, b) => S.cards[a].st.next.localeCompare(S.cards[b].st.next));
   S.order = due.concat(fresh, later);
@@ -160,7 +204,7 @@ async function mark(ok) {
   if (S.pos >= S.order.length) S.pos = 0;
   S.more = false; render();
   try {
-    await api({ row: c.row, word: c.word, read: c.read, mean: c.mean, step: c.st.step, next: c.st.next, last: c.st.last, res: c.st.res, okCount: c.st.ok, ngCount: c.st.ng });
+    await api({ kind: c.type === '문장' ? '문장' : '단어', row: c.row, word: c.word, read: c.read, mean: c.mean, step: c.st.step, next: c.st.next, last: c.st.last, res: c.st.res, okCount: c.st.ok, ngCount: c.st.ng });
     S.note = c.word + ' · ' + label + ' · 기록했어요';
   } catch (e) {
     c.st = prev;
@@ -175,25 +219,32 @@ function render() {
     const m = el('div', 'mini'); m.append(el('span', '', '메모 · ' + (new Date().getMonth() + 1) + '/' + new Date().getDate()), btn('열기', '', () => { S.hidden = false; render(); }));
     app.append(m); return;
   }
+  app.append(filters());
   const c = cur();
-  if (!c) { app.append(el('div', 'msg', '시트에 단어가 없어요.')); return; }
+  if (!c) {
+    if (S.mode === '문장' && !S.hasSent) app.append(el('div', 'msg', '문장을 보려면 구글 스크립트를 새 코드로 바꿔야 해요. 단어와 표현은 지금처럼 쓸 수 있어요.'));
+    else app.append(el('div', 'msg', '이 분류에는 카드가 없어요.'));
+    if (!pipWin) app.append(settings()); return;
+  }
   const card = el('div', 'card' + (S.idle && !S.more && !S.popping ? ' dim' : '') + (S.popping ? ' pop' : '')); S.popping = false;
   const bar = el('div', 'bar');
   const st = c.st;
-  const where = st ? (st.next && st.next <= today() ? '복습 · 단계 ' + st.step : '단계 ' + st.step + ' · 다음 ' + st.next.slice(5).replace('-', '/')) : '새 단어';
+  const where = st ? (st.next && st.next <= today() ? '복습 · 단계 ' + st.step : '단계 ' + st.step + ' · 다음 ' + st.next.slice(5).replace('-', '/')) : '새 ' + c.type;
   bar.append(el('span', '', (S.pos + 1) + '/' + S.order.length + ' · ' + where));
   const nav = el('div', 'nav');
   nav.append(btn('‹', 'ghost', () => go(-1), '이전 카드'), btn('›', 'ghost', () => go(1), '다음 카드'), btn('–', 'ghost', () => { S.hidden = true; render(); }, '창 숨기기'));
   bar.append(nav);
   const body = el('div', 'body');
-  const tags = el('div', 'tags'); tags.append(el('span', 'tag', c.special ? '특별 읽기' : c.kind)); if (c.pos) tags.append(el('span', '', c.pos));
+  const tags = el('div', 'tags'); tags.append(el('span', 'tag', c.special ? '특별 읽기' : c.kind)); if (c.pos) tags.append(el('span', '', c.pos)); if (c.key) tags.append(el('span', 'jp', '핵심 ' + c.key));
   const read = el('div', 'read'); read.append(el('span', 'h jp', c.read), el('span', 's', '/'), el('span', 's', c.roma));
   const mean = el('div', 'mean');
   if (S.hideMean) mean.append(el('span', 'hid', '뜻을 떠올려 보세요'), btn('뜻 보기', '', () => setHide(false)));
   else mean.append(el('span', '', c.mean), btn('뜻 숨기기', '', () => setHide(true)));
-  const hasMore = c.kanji.length || c.ex.length || c.memo;
-  body.append(tags, el('div', 'word jp', c.word), read, mean);
-  if (hasMore) body.append(btn(S.more ? '한자·예문 접기' : '한자·예문 보기', 'link', () => { S.more = !S.more; render(); }));
+  const sent = c.type === '문장';
+  const hasMore = c.kanji.length || c.ex.length || c.memo || c.hint;
+  body.append(tags, el('div', 'word jp' + (sent ? ' sent' : ''), c.word), read, mean);
+  const ml = sent ? '힌트' : '한자·예문';
+  if (hasMore) body.append(btn(S.more ? ml + ' 접기' : ml + ' 보기', 'link', () => { S.more = !S.more; render(); }));
   card.append(bar, body);
   if (S.more) {
     const more = el('div', 'more');
@@ -208,32 +259,36 @@ function render() {
       c.ex.forEach((s, i) => { const d = el('div'); d.append(el('div', 'jp', s)); if (c.exKo[i]) d.append(el('div', 'ko', c.exKo[i])); ex.append(d); });
       more.append(ex);
     }
+    if (c.hint) more.append(el('div', 'memo jp', '힌트 · ' + c.hint));
     if (c.memo) more.append(el('div', 'memo', c.memo));
     card.append(more);
   }
   const acts = el('div', 'acts'); acts.append(btn('몰라요 (다시)', '', () => mark(false)), btn('알아요', 'pri', () => mark(true)));
   card.append(acts);
   const foot = el('div', 'foot');
-  foot.append(el('span', S.noteErr ? 'err' : '', S.note || '복습 ' + S.counts.due + ' · 새 단어 ' + S.counts.fresh + ' · 나중에 ' + S.counts.later));
+  foot.append(el('span', S.noteErr ? 'err' : '', S.note || '복습 ' + S.counts.due + ' · 새 ' + S.mode + ' ' + S.counts.fresh + ' · 나중에 ' + S.counts.later));
   card.append(foot);
   app.append(card);
+  if (!pipWin) app.append(settings());
+}
+function settings() {
+  const box = el('div');
   const set = el('div', 'set'); const lab = el('label', '', '자동 넘김'); lab.htmlFor = 'rot';
   const sel = el('select'); sel.id = 'rot';
   [[0, '끄기'], [1, '1분'], [3, '3분'], [5, '5분']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.rotate) o.selected = true; sel.append(o); });
   sel.addEventListener('change', () => { S.rotate = +sel.value; try { localStorage.setItem('jp-rotate', sel.value); } catch (e) {} timer(); });
-  set.append(lab, sel, el('span', '', '← → 넘기기 · Esc 숨기기'));
+  set.append(lab, sel, el('span', '', '← → 넘기기 · Esc 숨기기'), btn('주소 바꾸기', 'link', () => setup()));
   const lab2 = el('label', '', '알림으로 띄우기'); lab2.htmlFor = 'ntf';
   const sel2 = el('select'); sel2.id = 'ntf';
   [[0, '끄기'], [10, '10분마다'], [20, '20분마다'], [30, '30분마다'], [60, '1시간마다']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.notify) o.selected = true; sel2.append(o); });
   sel2.addEventListener('change', () => setNotify(+sel2.value));
   const row2 = el('div', 'set'); row2.append(lab2, sel2);
   if (S.notify > 0 && S.nmsg) row2.append(el('span', S.nerr ? 'err' : '', S.nmsg));
-  if (!pipWin) {
-    const row3 = el('div', 'set');
-    row3.append(btn('항상 위에 띄우기', '', openPip), el('span', '', '작은 창이 다른 창 위에 계속 떠 있어요'));
-    if (S.pipMsg) row3.append(el('div', 'pipmsg err', S.pipMsg));
-    app.append(set, row2, row3);
-  } else app.append(set, row2);
+  const row3 = el('div', 'set');
+  row3.append(btn('항상 위에 띄우기', '', openPip), el('span', '', '작은 창이 다른 창 위에 계속 떠 있어요'));
+  if (S.pipMsg) row3.append(el('div', 'pipmsg err', S.pipMsg));
+  box.append(set, row2, row3);
+  return box;
 }
 function setHide(v) { S.hideMean = v; try { localStorage.setItem('jp-hide-mean', v ? '1' : '0'); } catch (e) {} render(); }
 
@@ -279,7 +334,7 @@ async function setNotify(v) {
 }
 let idleT, rotT;
 function wake() { S.poppedOpen = false; clearTimeout(popT); if (S.idle) { S.idle = false; render(); } clearTimeout(idleT); idleT = setTimeout(() => { S.idle = true; render(); }, 20000); }
-function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.hidden) { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
+function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.hidden && S.order.length) { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
 function onKey(e) {
   if (e.target && /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'ArrowRight') { wake(); go(1); } else if (e.key === 'ArrowLeft') { wake(); go(-1); } else if (e.key === 'Escape') { S.poppedOpen = false; clearTimeout(popT); S.hidden = !S.hidden; render(); }
@@ -291,7 +346,7 @@ async function openPip() {
   if (!('documentPictureInPicture' in window)) { S.pipMsg = '이 크롬에서는 항상 위에 띄우기를 쓸 수 없어요. 크롬을 최신 버전으로 업데이트하면 돼요.'; render(); return; }
   if (pipWin) { pipWin.focus(); return; }
   try {
-    pipWin = await documentPictureInPicture.requestWindow({ width: 320, height: 250 });
+    pipWin = await documentPictureInPicture.requestWindow({ width: 340, height: 290 });
   } catch (e) { pipWin = null; S.pipMsg = '작은 창을 열지 못했어요. 버튼을 한 번 더 눌러 주세요.'; render(); return; }
   document.head.querySelectorAll('style, link[rel=stylesheet]').forEach(n => pipWin.document.head.append(n.cloneNode(true)));
   pipWin.document.title = '메모';
@@ -321,8 +376,9 @@ async function start() {
   app.replaceChildren(el('div', 'msg', '일본어 단어장을 불러오는 중이에요…'));
   try {
     const j = await api();
-    build(j.words || [], j.status || []);
+    build(j.words || [], j.status || [], j.sentences, j.sstatus || []);
     if (!S.cards.length) { fail('단어장에서 단어를 읽지 못했어요.'); return; }
+    if (S.mode === '문장' && !S.hasSent) S.mode = '단어', S.cat = '';
     render(); wake(); timer();
     if (S.notify > 0) {
       if (!(typeof Notification !== 'undefined' && Notification.permission === 'granted')) { S.popMode = true; S.nmsg = S.notify + '분마다 접힌 카드가 펼쳐졌다가 30초 뒤 다시 접혀요.'; render(); }
