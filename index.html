@@ -100,16 +100,16 @@ const CATS = {
   '쓰기': ['데일리', '복습', '히라가나', '가타카나', '한자 단어', '단어', '표현', '문장']
 };
 const DAILY_W = 3, DAILY_S = 2, KNOWN_STEP = 2;
-let TOPIC = {};
+let TOPIC = {}, TORDER = {};
 const wordCats = r => [TOPIC[r[0]] || '기타'];
 const KANA_ROWS = [
-  ['기본 글자', 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん',
+  ['기본 글자', [5, 5, 5, 5, 5, 5, 5, 3, 5, 2, 1], 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん',
     'a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa o n',
     '아 이 우 에 오 카 키 쿠 케 코 사 시 스 세 소 타 치 츠 테 토 나 니 누 네 노 하 히 후 헤 호 마 미 무 메 모 야 유 요 라 리 루 레 로 와 오 응'],
-  ['탁음·반탁음', 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ',
+  ['탁음·반탁음', [5, 5, 5, 5, 5], 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ',
     'ga gi gu ge go za ji zu ze zo da ji zu de do ba bi bu be bo pa pi pu pe po',
     '가 기 구 게 고 자 지 즈 제 조 다 지 즈 데 도 바 비 부 베 보 파 피 푸 페 포'],
-  ['요음', 'きゃきゅきょしゃしゅしょちゃちゅちょにゃにゅにょひゃひゅひょみゃみゅみょりゃりゅりょぎゃぎゅぎょじゃじゅじょびゃびゅびょぴゃぴゅぴょ',
+  ['요음', [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], 'きゃきゅきょしゃしゅしょちゃちゅちょにゃにゅにょひゃひゅひょみゃみゅみょりゃりゅりょぎゃぎゅぎょじゃじゅじょびゃびゅびょぴゃぴゅぴょ',
     'kya kyu kyo sha shu sho cha chu cho nya nyu nyo hya hyu hyo mya myu myo rya ryu ryo gya gyu gyo ja ju jo bya byu byo pya pyu pyo',
     '캬 큐 쿄 샤 슈 쇼 챠 츄 쵸 냐 뉴 뇨 햐 휴 효 먀 뮤 묘 랴 류 료 갸 규 교 자 주 조 뱌 뷰 뵤 퍄 퓨 표']
 ];
@@ -127,19 +127,25 @@ const toKata = t => Array.from(t).map(ch => String.fromCharCode(ch.charCodeAt(0)
 function kanaCards(kst) {
   const out = [];
   ['히라가나', '가타카나'].forEach(script => {
-    KANA_ROWS.forEach(([group, chars, roma, ko]) => {
+    KANA_ROWS.forEach(([group, sizes, chars, roma, ko]) => {
       const rs = roma.split(' '), ks = ko.split(' '), list = [];
       const a = Array.from(chars);
       for (let i = 0; i < a.length; i++) { const c = a[i]; if (/[ゃゅょ]/.test(c)) list[list.length - 1] += c; else list.push(c); }
+      const rowOf = []; let at = 0;
+      sizes.forEach(n => { const f = list[at], fw = script === '히라가나' ? f : toKata(f), fk = ks[at]; const lab = f === 'ん' ? fw + ' (' + fk + ')' : fw + '행 (' + fk + '행)'; for (let j = 0; j < n; j++) rowOf.push(lab); at += n; });
       list.forEach((h, i) => {
         const k = toKata(h), w = script === '히라가나' ? h : k;
         const memo = script === '히라가나' ? (KANA_MEMO[h] || '') : [/[はへを]/.test(h) ? '' : KANA_MEMO[h], KANA_MEMO[k]].filter(Boolean).join(' ');
-        out.push({ type: '단어', kana: true, cats: [script], row: null, word: w, read: script === '히라가나' ? k : h, roma: rs[i], kind: script, pos: group, mean: ks[i], ex: [], exKo: [], kanji: [], special: '', memo, added: '', sheetKnown: false, origin: '', mem: [], st: kst[script + w] || null });
+        out.push({ type: '단어', kana: true, cats: [script], row: null, word: w, read: script === '히라가나' ? k : h, roma: rs[i], kind: script, pos: rowOf[i], group, krow: rowOf[i], mean: ks[i], ex: [], exKo: [], kanji: [], special: '', memo, added: '', sheetKnown: false, origin: '', mem: [], st: kst[script + w] || null });
       });
     });
   });
   return out;
 }
+let KROW = '';
+try { KROW = localStorage.getItem('jp-krow') || ''; } catch (e) {}
+const isKanaCat = v => v === '히라가나' || v === '가타카나';
+function setKrow(v) { KROW = v; try { localStorage.setItem('jp-krow', v); } catch (e) {} S.more = false; S.note = ''; order(); render(); }
 let KST = {};
 try { KST = JSON.parse(localStorage.getItem('jp-kana') || '{}') || {}; } catch (e) {}
 function exprCat(p) { p = p || ''; if (/가게|식당|편의점|카페|점원|술자리/.test(p)) return '가게·식당'; if (/부탁|질문/.test(p)) return '부탁·질문'; if (/문형/.test(p)) return '문형'; if (/맞장구|대답|승낙|사양|정정|동의|감상/.test(p)) return '맞장구·대답'; if (/인사/.test(p)) return '인사'; return '기타'; }
@@ -247,11 +253,25 @@ function writeList() {
   const src = S.cat || '데일리';
   if (src === '데일리') return dailyList();
   if (src === '복습') return reviewList();
-  if (src === '히라가나' || src === '가타카나') return kanaList(src);
+  if (isKanaCat(src)) return kanaList(src);
   if (src === '한자 단어') { const o = []; S.cards.forEach((c, i) => { if (c.type !== '문장' && /[一-鿿々]/.test(c.word)) o.push(i); }); return dueSort(o); }
   const o = []; S.cards.forEach((c, i) => { if (c.type === src && !c.kana) o.push(i); }); return dueSort(o);
 }
-function kanaList(script) { const o = []; S.cards.forEach((c, i) => { if (c.kana && c.cats[0] === script) o.push(i); }); dueSort(o); return o; }
+function kanaRows(script) { const r = []; S.cards.forEach(c => { if (c.kana && c.cats[0] === script && !r.includes(c.krow)) r.push(c.krow); }); return r; }
+function kanaList(script) {
+  const rows = kanaRows(script); let pick = KROW ? rows.indexOf(KROW) : -1;
+  if (pick < 0 && KROW) { const k = KROW.charAt(0); pick = rows.findIndex(r => r.charAt(0) === (script === '히라가나' ? String.fromCharCode(k.charCodeAt(0) - 0x60) : toKata(k))); }
+  const want = pick >= 0 ? rows[pick] : ''; S.krowOn = want;
+  const o = []; S.cards.forEach((c, i) => { if (c.kana && c.cats[0] === script && (!want || c.krow === want)) o.push(i); }); dueSort(o); return o;
+}
+function topicList(topic) {
+  const o = []; S.cards.forEach((c, i) => { if (c.type === '단어' && c.cats.includes(topic)) o.push(i); });
+  const ord = TORDER[topic], rest = dueSort(o.slice());
+  if (!ord) return rest;
+  const at = {}; ord.forEach((w, j) => { at[w] = j; });
+  return rest.filter(i => S.cards[i].word in at).sort((a, b) => at[S.cards[a].word] - at[S.cards[b].word]).concat(rest.filter(i => !(S.cards[i].word in at)));
+}
+const fixedOrder = () => (S.mode === '단어' && (isKanaCat(S.cat) || !!TORDER[S.cat])) || (S.mode === '쓰기' && isKanaCat(S.cat));
 function dueSort(list) {
   const t = today(), due = [], fresh = [], later = [];
   list.forEach(i => { const c = S.cards[i]; if (!c.st) fresh.push(i); else if (!c.st.next || c.st.next <= t) due.push(i); else later.push(i); });
@@ -265,7 +285,8 @@ function order(keep) {
   if (S.mode === '데일리') S.order = dailyList();
   else if (S.mode === '복습') S.order = reviewList(S.cat);
   else if (S.mode === '쓰기') S.order = writeList();
-  else if (S.mode === '단어' && (S.cat === '히라가나' || S.cat === '가타카나')) S.order = kanaList(S.cat);
+  else if (S.mode === '단어' && isKanaCat(S.cat)) S.order = kanaList(S.cat);
+  else if (S.mode === '단어' && TORDER[S.cat]) S.order = topicList(S.cat);
   else { const o = []; S.cards.forEach((c, i) => { if (c.type === S.mode && (S.cat ? c.cats.includes(S.cat) : !c.kana)) o.push(i); }); S.order = dueSort(o); }
   if (!keep) { S.pos = 0; return; }
   const at = S.order.indexOf(prevId);
@@ -300,6 +321,13 @@ function filters() {
     }
     sel.addEventListener('change', () => setCat(sel.value));
     f.append(sel);
+    if ((S.mode === '단어' || S.mode === '쓰기') && isKanaCat(S.cat)) {
+      const rs = el('select'); rs.setAttribute('aria-label', '행');
+      const o0 = el('option', '', '모든 행'); o0.value = ''; rs.append(o0);
+      kanaRows(S.cat).forEach(r => { const o = el('option', '', r); o.value = r; if (r === S.krowOn) o.selected = true; rs.append(o); });
+      rs.addEventListener('change', () => setKrow(rs.value));
+      f.append(rs);
+    }
   }
   return f;
 }
@@ -318,6 +346,7 @@ async function mark(ok) {
   if (!ok) label += ' · 복습에 담았어요';
   S.note = c.word + ' · ' + label + ' · 기록 중…'; S.noteErr = false;
   if (S.mode === '데일리' || S.mode === '복습' || S.mode === '쓰기') { order(true); if (S.mode === '쓰기') clearInk(); }
+  else if (fixedOrder()) { order(true); }
   else {
     const idx = S.order[S.pos];
     S.order.splice(S.pos, 1);
@@ -600,8 +629,8 @@ async function start() {
   if (!API) { setup(); return; }
   app.replaceChildren(el('div', 'msg', '일본어 단어장을 불러오는 중이에요…'));
   try {
-    const [j, x, t] = await Promise.all([api(), fetch('./ex-read.json?v=20261215c').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('./topics.json?v=20261215c').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
-    EXR = x || {}; TOPIC = (t && t.map) || {};
+    const [j, x, t] = await Promise.all([api(), fetch('./ex-read.json?v=20261215d').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('./topics.json?v=20261215d').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    EXR = x || {}; TOPIC = (t && t.map) || {}; TORDER = (t && t.order) || {};
     build(j.words || [], j.status || [], j.sentences, j.sstatus || []);
     if (!S.cards.length) { fail('단어장에서 단어를 읽지 못했어요.'); return; }
     if (S.mode === '문장' && !S.hasSent) { S.mode = '단어'; S.cat = ''; order(); }
