@@ -77,6 +77,16 @@ body.pip .word.sent{font-size:18px}
 .wbody{padding:10px 12px 4px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .wtop{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:14px}.wtop .h{font-size:17px}.wtop .s{color:var(--mut)}
 canvas.pad{display:block;margin:0 auto;touch-action:none;cursor:crosshair;border-radius:4px;background:var(--card)}
+.so{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:8px}
+.so .lab{display:flex;justify-content:space-between;align-items:center}
+.soc{display:flex;gap:8px;align-items:flex-start}
+.soc .big{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+.soc .big button{min-height:30px;font-size:12px;padding:0 8px}
+.steps{display:flex;flex-wrap:wrap;gap:4px}
+.so svg{background:var(--card);border:1px solid var(--line);border-radius:4px}
+.so svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.so .p0{stroke:var(--mut);opacity:.3}.so .p1{stroke:var(--ink)}.so .pn{fill:var(--acc);font-size:11px}
+.so .dot{fill:var(--acc)}.so .credit{font-size:11px;color:var(--mut)}.so .credit a{color:inherit}
 .wtools{display:flex;gap:6px;flex-wrap:wrap}.wtools button{min-height:34px;font-size:13px;padding:0 10px}
 body.pip .fil .cnt{display:none}
 body.pip .wbody{padding:6px 8px 2px;gap:6px}
@@ -153,8 +163,8 @@ try { KST = JSON.parse(localStorage.getItem('jp-kana') || '{}') || {}; } catch (
 function exprCat(p) { p = p || ''; if (/가게|식당|편의점|카페|점원|술자리/.test(p)) return '가게·식당'; if (/부탁|질문/.test(p)) return '부탁·질문'; if (/문형/.test(p)) return '문형'; if (/맞장구|대답|승낙|사양|정정|동의|감상/.test(p)) return '맞장구·대답'; if (/인사/.test(p)) return '인사'; return '기타'; }
 function sentCat(src) { return src === '단어 카드' ? '매일 카드' : src === '기초 문장' ? '기초 문장' : '직접 추가'; }
 const app = document.getElementById('app');
-const S = { cards: [], order: [], pos: 0, more: false, hidden: false, idle: false, note: '', noteErr: false, rotate: 3, hideMean: false, notify: 0, nmsg: '', mode: '데일리', cat: '', hasSent: false, guide: true, big: false };
-try { S.hideMean = localStorage.getItem('jp-hide-mean') === '1'; const r = localStorage.getItem('jp-rotate'); if (r !== null) S.rotate = +r; const n = localStorage.getItem('jp-notify'); if (n !== null) S.notify = +n; const m = localStorage.getItem('jp-mode'); if (MODES.includes(m)) S.mode = m; S.cat = localStorage.getItem('jp-cat-' + S.mode) || ''; S.guide = localStorage.getItem('jp-guide') !== '0'; S.big = localStorage.getItem('jp-big') === '1'; } catch (e) {}
+const S = { cards: [], order: [], pos: 0, more: false, hidden: false, idle: false, note: '', noteErr: false, rotate: 3, hideMean: false, notify: 0, nmsg: '', mode: '데일리', cat: '', hasSent: false, guide: true, big: false, so: true };
+try { S.hideMean = localStorage.getItem('jp-hide-mean') === '1'; const r = localStorage.getItem('jp-rotate'); if (r !== null) S.rotate = +r; const n = localStorage.getItem('jp-notify'); if (n !== null) S.notify = +n; const m = localStorage.getItem('jp-mode'); if (MODES.includes(m)) S.mode = m; S.cat = localStorage.getItem('jp-cat-' + S.mode) || ''; S.guide = localStorage.getItem('jp-guide') !== '0'; S.big = localStorage.getItem('jp-big') === '1'; S.so = localStorage.getItem('jp-so') !== '0'; } catch (e) {}
 if (S.mode === '쓰기' && !S.cat) S.cat = '데일리';
 if (S.cat && !CATS[S.mode].includes(S.cat)) S.cat = S.mode === '쓰기' ? '데일리' : '';
 
@@ -500,6 +510,7 @@ function writePad(c) {
     btn(S.guide ? '흐린 글씨 끄기' : '흐린 글씨 켜기', '', () => { S.guide = !S.guide; try { localStorage.setItem('jp-guide', S.guide ? '1' : '0'); } catch (e) {} render(); }),
     btn(S.big ? '칸 작게' : '칸 크게', '', () => { S.big = !S.big; try { localStorage.setItem('jp-big', S.big ? '1' : '0'); } catch (e) {} render(); }));
   box.append(tools);
+  box.append(strokeBox(c));
   if (c.kanji.length) box.append(kanjiBox(c));
   pad$ = { cv, c };
   let cur$ = null;
@@ -508,6 +519,54 @@ function writePad(c) {
   cv.addEventListener('pointermove', e => { if (!cur$) return; cur$.push(pt(e)); drawPad(); });
   const end = () => { cur$ = null; idleReset(); };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  return box;
+}
+const KVG = {};
+const kvgOk = ch => /[\u3041-\u3096\u30a1-\u30fa\u30fc\u4e00-\u9fff\u3005]/.test(ch);
+function kvgLoad(ch) {
+  if (!KVG[ch]) KVG[ch] = fetch('./kvg/' + ch.codePointAt(0).toString(16).padStart(5, '0') + '.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null);
+  return KVG[ch];
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function strokeSvg(d, upto, size, nums) {
+  const v = svgEl('svg', { viewBox: '0 0 109 109', width: size, height: size, 'aria-hidden': 'true' });
+  d.s.forEach((p, i) => { if (upto && i > upto - 1) return; v.append(svgEl('path', { d: p, class: !upto || i === upto - 1 ? 'p1' : 'p0', 'stroke-width': size > 60 ? 3 : 5 })); });
+  if (upto) { const m = d.s[upto - 1].match(/^M\s*([\d.\-]+)[ ,]([\d.\-]+)/); if (m) v.append(svgEl('circle', { cx: m[1], cy: m[2], r: 6, class: 'dot' })); }
+  if (nums && d.n.length) d.n.forEach(([x, y], i) => { const t = svgEl('text', { x, y, class: 'pn' }); t.textContent = String(i + 1); v.append(t); });
+  return v;
+}
+function playStrokes(v) {
+  const ps = Array.from(v.querySelectorAll('path')); if (!ps.length || typeof ps[0].getTotalLength !== 'function' || typeof ps[0].animate !== 'function') return;
+  v.querySelectorAll('text').forEach(t => { t.style.opacity = '0'; });
+  let t0 = 0;
+  ps.forEach(p => { const L = p.getTotalLength() + 1, ms = Math.max(250, L * 9); p.style.strokeDasharray = L; p.style.strokeDashoffset = L; p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: ms, delay: t0, fill: 'forwards', easing: 'ease-in-out' }); t0 += ms + 120; });
+  setTimeout(() => v.querySelectorAll('text').forEach(t => { t.style.opacity = ''; }), t0);
+}
+function strokeBox(c) {
+  const box = el('div', 'so');
+  const head = el('div', 'lab'); head.append(el('span', '', '획순'), btn(S.so ? '접기' : '펼치기', 'link', () => { S.so = !S.so; try { localStorage.setItem('jp-so', S.so ? '1' : '0'); } catch (e) {} render(); }));
+  box.append(head);
+  if (!S.so) return box;
+  const chars = []; Array.from(c.word).forEach(ch => { if (kvgOk(ch) && !chars.includes(ch)) chars.push(ch); });
+  const list = chars.slice(0, c.type === '문장' ? 6 : 12);
+  if (!list.length) { box.append(el('div', 'sub', '획순을 보여 줄 글자가 없어요.')); return box; }
+  const holder = el('div', ''); holder.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+  box.append(holder);
+  if (chars.length > list.length) box.append(el('div', 'sub', '앞 ' + list.length + '글자만 보여요.'));
+  const cr = el('div', 'credit'); cr.append(document.createTextNode('획순 자료: '), link('KanjiVG', 'https://kanjivg.tagaini.net/'), document.createTextNode(' (CC BY-SA 3.0)')); box.append(cr);
+  Promise.all(list.map(kvgLoad)).then(ds => {
+    const miss = [];
+    ds.forEach((d, i) => {
+      if (!d || !d.s || !d.s.length) { miss.push(list[i]); return; }
+      const row = el('div', 'soc');
+      const big = el('div', 'big'); const v = strokeSvg(d, 0, 84, true);
+      big.append(v, el('span', 'sub', d.s.length + '획'), btn('다시 보기', '', () => playStrokes(v), list[i] + ' 획순 다시 보기'));
+      const steps = el('div', 'steps'); d.s.forEach((_, j) => steps.append(strokeSvg(d, j + 1, 40, false)));
+      row.append(big, steps); holder.append(row);
+    });
+    if (miss.length) holder.append(el('div', 'sub', miss.join(' ') + ' 획순 자료가 없어요.'));
+  });
   return box;
 }
 function drawPad() {
