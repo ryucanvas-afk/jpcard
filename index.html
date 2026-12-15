@@ -37,6 +37,7 @@ button.link{border:0;background:transparent;color:var(--acc);padding:0;min-heigh
 .k .c{font-size:22px}.k .n{color:var(--mut)}
 .ex{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .ex .ko{color:var(--mut);font-size:13px}
+.ex .rd{color:var(--mut);font-size:13px;overflow-wrap:anywhere}
 .memo{border-top:1px solid var(--line);padding-top:8px;font-size:13px;color:var(--mut)}
 .acts{display:flex;gap:8px;padding:8px 16px 10px}.acts button{flex:1}
 .foot{display:flex;justify-content:space-between;gap:8px;padding:0 16px 12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
@@ -65,6 +66,19 @@ body.pip .mini{border-radius:0}
 body.pip .fil{margin:0;padding:4px 8px;gap:3px;border-bottom:1px solid var(--line);background:var(--card)}
 body.pip .fil button,body.pip .fil select{min-height:28px;font-size:12px;padding:0 6px}
 body.pip .word.sent{font-size:18px}
+.lab{font-size:12px;color:var(--mut);font-weight:500}
+.sec{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.sub{color:var(--mut);font-size:12px}
+.exi{display:flex;flex-direction:column;gap:1px}
+.k a,.more a{color:var(--acc)}
+.fil .cnt{font-size:11px;opacity:.8}
+.wbody{padding:10px 12px 4px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.wtop{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:14px}.wtop .h{font-size:17px}.wtop .s{color:var(--mut)}
+canvas.pad{display:block;margin:0 auto;touch-action:none;cursor:crosshair;border-radius:4px;background:var(--card)}
+.wtools{display:flex;gap:6px;flex-wrap:wrap}.wtools button{min-height:34px;font-size:13px;padding:0 10px}
+body.pip .fil .cnt{display:none}
+body.pip .wbody{padding:6px 8px 2px;gap:6px}
+body.pip .wtools button{min-height:28px;font-size:12px;padding:0 6px}
 @keyframes pop{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
 .card.pop{animation:pop .35s ease-out}
 @media (prefers-reduced-motion:reduce){.card{transition:none}.card.pop{animation:none}}
@@ -75,13 +89,39 @@ body.pip .word.sent{font-size:18px}
 <script>
 {
 const GAPS = [0, 1, 3, 7, 14, 30];
-const MODES = ['단어', '표현', '문장'];
-const CATS = { '단어': ['명사', '외래어', '동사', '형용사', '부사', '기타'], '표현': ['인사', '맞장구·대답', '부탁·질문', '문형', '가게·식당', '기타'], '문장': [] };
-function wordCat(p) { p = p || ''; if (/외래어/.test(p)) return '외래어'; const f = p.split(/[·(]/)[0].trim(); if (f === '명사') return '명사'; if (f === '동사') return '동사'; if (/형용사/.test(f)) return '형용사'; if (f === '부사') return '부사'; return '기타'; }
+const MODES = ['데일리', '단어', '표현', '문장', '복습', '쓰기'];
+const CATS = {
+  '데일리': [],
+  '단어': ['히라가나', '가타카나', '한자', '수사·세는 말', '날짜·시간', '명사', '동사', '형용사', '부사', '대명사·의문사', '기타'],
+  '표현': ['인사', '맞장구·대답', '부탁·질문', '문형', '가게·식당', '기타'],
+  '문장': ['매일 카드', '기초 문장', '직접 추가'],
+  '복습': ['단어', '표현', '문장'],
+  '쓰기': ['데일리', '복습', '한자 단어', '단어', '표현', '문장']
+};
+const DAILY_W = 3, DAILY_S = 2, KNOWN_STEP = 2;
+function posCat(p) {
+  p = p || ''; const f = p.split(/[·(]/)[0].trim();
+  if (f === '명사') return '명사'; if (f === '동사') return '동사'; if (/형용사/.test(f)) return '형용사'; if (f === '부사') return '부사';
+  if (f === '대명사' || f === '의문사') return '대명사·의문사'; return '기타';
+}
+const NUM_W = /^[一二三四五六七八九十百千万零〇]+(つ|個|本|枚|人|円|回|階|歳|匹|冊|台|杯|番|か月|月|日|時|分|年)?$|^(ひと|ふた|みっ|よっ|いつ|むっ|なな|やっ|ここの)つ$|^とお$|^ゼロ$/;
+const DATE_W = /^[一二三四五六七八九十]+日$|明後日|一昨日|昨夜|おととし|誕生日|夏休み|冬休み|^[〜~]?ごろ$|曜日|今日|明日|昨日|今朝|今晩|今年|去年|来年|今月|来月|先月|今週|来週|先週|毎日|毎朝|毎晩|毎週|毎月|毎年|午前|午後|夕方|週末|^(朝|昼|夜|晩|春|夏|秋|冬|月|年|日|時|分|半|週|時間|時計|あさって|おととい|いつ|ごろ|〜時|〜分)$|^[〜~]?(時|分|日|月|年|週間|か月|曜日)$/;
+const DATE_M = /요일|오늘|내일|모레|어제|그저께|올해|내년|작년|이번 달|다음 달|지난달|이번 주|다음 주|지난주|주말|매일|매주|매달|매년|오전|오후|언제|몇 시|날짜|계절|^① ?(봄|여름|가을|겨울|아침|낮|저녁|밤)(?=$|[\s,(②])/;
+function wordCats(r, kind) {
+  const w = r[0] || '', p = r[4] || '', m = r[5] || '';
+  const out = [kind];
+  if (/수사|세는 말/.test(p) || NUM_W.test(w)) out.push('수사·세는 말');
+  if ((DATE_W.test(w) && !/飯|食|時計/.test(w)) || DATE_M.test(m)) out.push('날짜·시간');
+  out.push(posCat(p));
+  return out;
+}
 function exprCat(p) { p = p || ''; if (/가게|식당|편의점|카페|점원|술자리/.test(p)) return '가게·식당'; if (/부탁|질문/.test(p)) return '부탁·질문'; if (/문형/.test(p)) return '문형'; if (/맞장구|대답|승낙|사양|정정|동의|감상/.test(p)) return '맞장구·대답'; if (/인사/.test(p)) return '인사'; return '기타'; }
+function sentCat(src) { return src === '단어 카드' ? '매일 카드' : src === '기초 문장' ? '기초 문장' : '직접 추가'; }
 const app = document.getElementById('app');
-const S = { cards: [], order: [], pos: 0, more: false, hidden: false, idle: false, note: '', noteErr: false, mcp: null, rotate: 3, hideMean: false, notify: 0, nmsg: '', mode: '단어', cat: '', hasSent: false };
-try { S.hideMean = localStorage.getItem('jp-hide-mean') === '1'; const r = localStorage.getItem('jp-rotate'); if (r !== null) S.rotate = +r; const n = localStorage.getItem('jp-notify'); if (n !== null) S.notify = +n; const m = localStorage.getItem('jp-mode'); if (MODES.includes(m)) S.mode = m; S.cat = localStorage.getItem('jp-cat-' + S.mode) || ''; } catch (e) {}
+const S = { cards: [], order: [], pos: 0, more: false, hidden: false, idle: false, note: '', noteErr: false, rotate: 3, hideMean: false, notify: 0, nmsg: '', mode: '데일리', cat: '', hasSent: false, guide: true, big: false };
+try { S.hideMean = localStorage.getItem('jp-hide-mean') === '1'; const r = localStorage.getItem('jp-rotate'); if (r !== null) S.rotate = +r; const n = localStorage.getItem('jp-notify'); if (n !== null) S.notify = +n; const m = localStorage.getItem('jp-mode'); if (MODES.includes(m)) S.mode = m; S.cat = localStorage.getItem('jp-cat-' + S.mode) || ''; S.guide = localStorage.getItem('jp-guide') !== '0'; S.big = localStorage.getItem('jp-big') === '1'; } catch (e) {}
+if (S.mode === '쓰기' && !S.cat) S.cat = '데일리';
+if (S.cat && !CATS[S.mode].includes(S.cat)) S.cat = S.mode === '쓰기' ? '데일리' : '';
 
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -92,15 +132,6 @@ const stamp = () => { const d = new Date(); return ymd(d) + ' ' + pad(d.getHours
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function btn(label, cls, fn, aria) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', e => { e.stopPropagation(); wake(); fn(); }); return b; }
 
-function rows(p) {
-  if (p == null) return [];
-  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { return []; } }
-  if (Array.isArray(p)) { for (const x of p) { if (x && typeof x.text === 'string') { const r = rows(x.text); if (r.length) return r; } } return []; }
-  if (Array.isArray(p.values)) return p.values;
-  if (p.content) return rows(p.content);
-  if (p.structuredContent) return rows(p.structuredContent);
-  return [];
-}
 let API = '';
 try { API = localStorage.getItem('jp-api') || ''; } catch (e) {}
 async function api(body) {
@@ -109,6 +140,10 @@ async function api(body) {
   if (!j || !j.ok) throw new Error((j && j.error) || 'api');
   return j;
 }
+let EXR = {};
+const SR = {};
+const normEx = s => (s || '').replace(/^[①-⑳]\s*/, '').trim();
+const exRead = s => EXR[normEx(s)] || SR[normEx(s)] || null;
 
 function kindOf(word, kind) {
   if (kind === '표현') return '표현';
@@ -122,15 +157,18 @@ function parseKanji(s) {
   const m = s.match(/\(([^()]*특별 읽기[^()]*)\)/); if (m) special = m[1];
   const list = [];
   for (const part of s.split(' · ')) {
+    const pm = part.match(/\(([^()]*)\)/); const parts = pm && !/특별 읽기/.test(pm[1]) ? pm[1] : '';
     const t = part.replace(/\([^()]*\)/g, '').trim();
     const k = t.match(/^(\S)\s+(\d+)획\s+(\S+)\s*(.*)$/);
     if (!k) continue;
     const [on, kun] = k[3].includes('/') ? k[3].split('/') : [k[3], ''];
-    list.push({ ch: k[1], n: k[2] + '획', on: on || '', kun: kun || '', ko: k[4] || '' });
+    list.push({ ch: k[1], n: k[2] + '획', on: on || '', kun: kun || '', ko: (k[4] || '').replace(/\.\s*$/, ''), parts });
   }
   return { list, special };
 }
 const split2 = s => (s || '').split(/\s\/\s/).map(x => x.trim()).filter(Boolean);
+const splitMean = s => { const a = (s || '').split(/(?=[①-⑳])/).map(x => x.trim()).filter(Boolean); return a.length ? a : []; };
+const origin = p => { const m = (p || '').match(/외래어,\s*([^)]*)\)/); return m ? m[1].trim() : ''; };
 
 function stMap(rec) {
   const st = {};
@@ -145,46 +183,94 @@ function build(src, rec, sents, srec) {
     const row = i + 2;
     const kj = parseKanji(r[8]);
     const type = r[3] === '표현' ? '표현' : '단어';
-    S.cards.push({ type, cat: type === '표현' ? exprCat(r[4]) : wordCat(r[4]), row, word: r[0], read: r[1] || '', roma: r[2] || '', kind: kindOf(r[0], r[3]), pos: r[4] || '', mean: r[5] || '', ex: split2(r[6]), exKo: split2(r[7]), kanji: kj.list, special: kj.special, memo: r[13] || '', st: st[row] || null });
+    const kind = kindOf(r[0], r[3]);
+    S.cards.push({ type, cats: type === '표현' ? [exprCat(r[4])] : wordCats(r, kind), row, word: r[0], read: r[1] || '', roma: r[2] || '', kind, pos: r[4] || '', mean: r[5] || '', ex: split2(r[6]), exKo: split2(r[7]), kanji: kj.list, special: kj.special, memo: r[13] || '', added: r[9] || '', sheetKnown: r[10] === '앎', origin: origin(r[4]), mem: [], st: st[row] || null });
   });
   S.hasSent = Array.isArray(sents);
+  const byWord = {};
+  S.cards.forEach((c, i) => { byWord[c.word] = i; });
   (sents || []).forEach((r, i) => {
     if (!r || !r[0]) return;
     const row = i + 2;
-    S.cards.push({ type: '문장', cat: '', row, word: r[0], read: r[1] || '', roma: r[2] || '', kind: '문장', pos: '', key: r[4] || '', mean: r[3] || '', hint: r[5] || '', ex: [], exKo: [], kanji: [], special: '', memo: r[13] || '', st: sst[row] || null });
+    const c = { type: '문장', cats: [sentCat(r[7])], row, word: r[0], read: r[1] || '', roma: r[2] || '', kind: '문장', pos: '', key: r[4] || '', mean: r[3] || '', hint: r[5] || '', ex: [], exKo: [], kanji: [], special: '', memo: r[13] || '', added: r[6] || '', src: r[7] || '', sheetKnown: (+r[8] || 0) >= KNOWN_STEP, mem: [], st: sst[row] || null };
+    S.cards.push(c);
+    if (r[1] || r[2]) SR[normEx(r[0])] = [r[1] || '', r[2] || ''];
+    if (r[7] === '단어 카드' && r[5]) { const w = r[5].split(/[(（\s]/)[0].trim(); if (w in byWord) S.cards[byWord[w]].mem.push(S.cards.length - 1); }
   });
   order();
 }
-const inMode = c => c.type === S.mode && (!S.cat || c.cat === S.cat);
-function setMode(m) { S.mode = m; S.cat = ''; try { localStorage.setItem('jp-mode', m); S.cat = localStorage.getItem('jp-cat-' + m) || ''; } catch (e) {} if (S.cat && !CATS[m].includes(S.cat)) S.cat = ''; S.more = false; S.note = ''; order(); render(); }
+
+const known = c => (c.st && c.st.step >= KNOWN_STEP) || (!c.st && c.sheetKnown);
+const inReview = c => !!(c.st && c.st.ng > 0 && (c.st.res === '몰라요' || c.st.step < KNOWN_STEP));
+function dailyList() {
+  const pick = (type, n, isDaily) => {
+    const all = []; S.cards.forEach((c, i) => { if (c.type === type) all.push(i); });
+    const d = all.filter(i => isDaily(S.cards[i])).sort((a, b) => S.cards[a].added.localeCompare(S.cards[b].added) || S.cards[a].row - S.cards[b].row);
+    const rest = all.filter(i => !isDaily(S.cards[i]));
+    return d.concat(rest).filter(i => !known(S.cards[i])).slice(0, n);
+  };
+  return pick('단어', DAILY_W, c => !!c.added).concat(pick('문장', DAILY_S, c => c.src === '단어 카드'));
+}
+function reviewList(typeFilter) {
+  const out = []; S.cards.forEach((c, i) => { if (inReview(c) && (!typeFilter || c.type === typeFilter)) out.push(i); });
+  return out.sort((a, b) => { const x = S.cards[a].st, y = S.cards[b].st; return (y.res === '몰라요') - (x.res === '몰라요') || y.ng - x.ng || (y.last || '').localeCompare(x.last || ''); });
+}
+function writeList() {
+  const src = S.cat || '데일리';
+  if (src === '데일리') return dailyList();
+  if (src === '복습') return reviewList();
+  if (src === '한자 단어') { const o = []; S.cards.forEach((c, i) => { if (c.type !== '문장' && /[一-鿿々]/.test(c.word)) o.push(i); }); return dueSort(o); }
+  const o = []; S.cards.forEach((c, i) => { if (c.type === src) o.push(i); }); return dueSort(o);
+}
+function dueSort(list) {
+  const t = today(), due = [], fresh = [], later = [];
+  list.forEach(i => { const c = S.cards[i]; if (!c.st) fresh.push(i); else if (!c.st.next || c.st.next <= t) due.push(i); else later.push(i); });
+  due.sort((a, b) => (S.cards[a].st.next || '').localeCompare(S.cards[b].st.next || ''));
+  later.sort((a, b) => S.cards[a].st.next.localeCompare(S.cards[b].st.next));
+  S.counts = { due: due.length, fresh: fresh.length, later: later.length };
+  return due.concat(fresh, later);
+}
+function order(keep) {
+  const prevId = keep ? S.order[S.pos] : null, prevPos = S.pos;
+  if (S.mode === '데일리') S.order = dailyList();
+  else if (S.mode === '복습') S.order = reviewList(S.cat);
+  else if (S.mode === '쓰기') S.order = writeList();
+  else { const o = []; S.cards.forEach((c, i) => { if (c.type === S.mode && (!S.cat || c.cats.includes(S.cat))) o.push(i); }); S.order = dueSort(o); }
+  if (!keep) { S.pos = 0; return; }
+  const at = S.order.indexOf(prevId);
+  S.pos = S.order.length ? (at >= 0 ? at + 1 : prevPos) % S.order.length : 0;
+}
+function setMode(m) { S.mode = m; S.cat = ''; try { localStorage.setItem('jp-mode', m); S.cat = localStorage.getItem('jp-cat-' + m) || ''; } catch (e) {} if (S.cat && !CATS[m].includes(S.cat)) S.cat = ''; if (m === '쓰기' && !S.cat) S.cat = '데일리'; S.more = false; S.note = ''; order(); render(); }
 function setCat(v) { S.cat = v; try { localStorage.setItem('jp-cat-' + S.mode, v); } catch (e) {} S.more = false; S.note = ''; order(); render(); }
+function modeCount(m) {
+  if (m === '데일리') return dailyList().length;
+  if (m === '복습') return reviewList().length;
+  if (m === '쓰기') return '';
+  if (m === '문장' && !S.hasSent) return '–';
+  return S.cards.filter(c => c.type === m).length;
+}
 function filters() {
   const f = el('div', 'fil');
   MODES.forEach(m => {
-    const n = S.cards.filter(c => c.type === m).length;
-    const b = btn(m + ' ' + (m === '문장' && !S.hasSent ? '–' : n), '', () => setMode(m));
+    const n = modeCount(m);
+    const b = btn(m === '데일리' ? 'DAILY' : m, '', () => setMode(m));
+    if (n !== '') b.append(el('span', 'cnt', ' ' + n));
     b.setAttribute('aria-pressed', S.mode === m ? 'true' : 'false');
     f.append(b);
   });
   if (CATS[S.mode].length) {
-    const sel = el('select'); sel.setAttribute('aria-label', '분류');
-    const all = S.cards.filter(c => c.type === S.mode);
-    const o0 = el('option', '', '전체 ' + all.length); o0.value = ''; sel.append(o0);
-    CATS[S.mode].forEach(k => { const n = all.filter(c => c.cat === k).length; if (!n) return; const o = el('option', '', k + ' ' + n); o.value = k; if (k === S.cat) o.selected = true; sel.append(o); });
+    const sel = el('select'); sel.setAttribute('aria-label', S.mode === '쓰기' ? '쓸 카드' : '분류');
+    if (S.mode !== '쓰기') {
+      const pool = S.mode === '복습' ? reviewList().map(i => S.cards[i]) : S.cards.filter(c => c.type === S.mode);
+      const o0 = el('option', '', '전체 ' + pool.length); o0.value = ''; sel.append(o0);
+      CATS[S.mode].forEach(k => { const n = pool.filter(c => S.mode === '복습' ? c.type === k : c.cats.includes(k)).length; if (!n) return; const o = el('option', '', k + ' ' + n); o.value = k; if (k === S.cat) o.selected = true; sel.append(o); });
+    } else {
+      CATS['쓰기'].forEach(k => { const o = el('option', '', k); o.value = k; if (k === S.cat) o.selected = true; sel.append(o); });
+    }
     sel.addEventListener('change', () => setCat(sel.value));
     f.append(sel);
   }
   return f;
-}
-function order() {
-  const t = today();
-  const due = [], fresh = [], later = [];
-  S.cards.forEach((c, i) => { if (!inMode(c)) return; if (!c.st) fresh.push(i); else if (!c.st.next || c.st.next <= t) due.push(i); else later.push(i); });
-  due.sort((a, b) => (S.cards[a].st.next || '').localeCompare(S.cards[b].st.next || ''));
-  later.sort((a, b) => S.cards[a].st.next.localeCompare(S.cards[b].st.next));
-  S.order = due.concat(fresh, later);
-  S.counts = { due: due.length, fresh: fresh.length, later: later.length };
-  S.pos = 0;
 }
 const cur = () => S.cards[S.order[S.pos]];
 function go(d) { if (!S.order.length) return; S.pos = (S.pos + d + S.order.length) % S.order.length; S.more = false; render(); }
@@ -196,12 +282,17 @@ async function mark(ok) {
   const next = ok ? addDays(GAPS[step]) : today();
   const when = stamp();
   c.st = { step, next, last: when, res: ok ? '알아요' : '몰라요', ok: (prev ? prev.ok : 0) + (ok ? 1 : 0), ng: (prev ? prev.ng : 0) + (ok ? 0 : 1) };
-  const label = ok ? '단계 ' + step + ', ' + (GAPS[step] === 1 ? '내일' : GAPS[step] + '일 뒤') + ' 다시 나와요' : '단계 0, 잠시 뒤 다시 나와요';
+  let label = ok ? '단계 ' + step + ', ' + (GAPS[step] === 1 ? '내일' : GAPS[step] + '일 뒤') + ' 다시 나와요' : '단계 0, 잠시 뒤 다시 나와요';
+  if (S.mode === '데일리' && ok && step >= KNOWN_STEP) label = '외웠어요! 다음 것으로 채웠어요';
+  if (!ok) label += ' · 복습에 담았어요';
   S.note = c.word + ' · ' + label + ' · 기록 중…'; S.noteErr = false;
-  const idx = S.order[S.pos];
-  S.order.splice(S.pos, 1);
-  if (!ok) S.order.splice(Math.min(S.pos + 5, S.order.length), 0, idx); else S.order.push(idx);
-  if (S.pos >= S.order.length) S.pos = 0;
+  if (S.mode === '데일리' || S.mode === '복습' || S.mode === '쓰기') { order(true); if (S.mode === '쓰기') clearInk(); }
+  else {
+    const idx = S.order[S.pos];
+    S.order.splice(S.pos, 1);
+    if (!ok) S.order.splice(Math.min(S.pos + 5, S.order.length), 0, idx); else S.order.push(idx);
+    if (S.pos >= S.order.length) S.pos = 0;
+  }
   S.more = false; render();
   try {
     await api({ kind: c.type === '문장' ? '문장' : '단어', row: c.row, word: c.word, read: c.read, mean: c.mean, step: c.st.step, next: c.st.next, last: c.st.last, res: c.st.res, okCount: c.st.ok, ngCount: c.st.ng });
@@ -209,10 +300,61 @@ async function mark(ok) {
   } catch (e) {
     c.st = prev;
     S.note = c.word + ' 기록이 시트에 저장되지 않았어요. 다시 눌러 주세요.'; S.noteErr = true;
+    if (S.mode === '데일리' || S.mode === '복습') order(true);
   }
   render();
 }
 
+function link(text, href) { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+function readLine(h, r) { const d = el('div', 'rd'); if (h) d.append(el('span', 'jp', h)); if (h && r) d.append(el('span', '', ' · ')); if (r) d.append(el('span', '', r)); return d; }
+function kanjiBox(c) {
+  const k = el('div', 'kan'); k.append(el('div', 'lab', '한자'));
+  c.kanji.forEach(x => {
+    const r = el('div', 'k');
+    const info = el('div', 'jp');
+    info.append(el('span', '', '음 ' + (x.on || '–') + ' · 훈 ' + (x.kun || '–') + (x.ko ? ' · ' + x.ko : '') + ' · '), link('획순', 'https://jisho.org/search/' + encodeURIComponent(x.ch) + '%20%23kanji'));
+    if (x.parts) info.append(el('div', 'sub', x.parts));
+    r.append(el('span', 'c jp', x.ch), el('span', 'n', x.n), info); k.append(r);
+  });
+  if (c.special) k.append(el('div', 'sub', c.special));
+  return k;
+}
+function detail(c) {
+  const more = el('div', 'more');
+  const means = splitMean(c.mean);
+  if (c.type !== '문장' && means.length > 1) { const m = el('div', 'sec'); m.append(el('div', 'lab', '뜻')); means.forEach(x => m.append(el('div', '', x))); more.append(m); }
+  if (c.origin) { const o = el('div', 'sec'); o.append(el('div', 'lab', '원어'), el('div', '', c.origin)); more.append(o); }
+  if (c.kanji.length || c.special) more.append(kanjiBox(c));
+  if (c.ex.length) {
+    const ex = el('div', 'ex'); ex.append(el('div', 'lab', '예문'));
+    c.ex.forEach((s, i) => {
+      const d = el('div', 'exi'); d.append(el('div', 'jp', s));
+      const rd = exRead(s); if (rd) d.append(readLine(rd[0], rd[1]));
+      if (c.exKo[i]) d.append(el('div', 'ko', '→ ' + normEx(c.exKo[i])));
+      ex.append(d);
+    });
+    more.append(ex);
+  }
+  if (c.mem.length) {
+    const m = el('div', 'ex'); m.append(el('div', 'lab', '외울 문장'));
+    c.mem.forEach(i => { const s = S.cards[i]; const d = el('div', 'exi'); d.append(el('div', 'jp', s.word), readLine(s.read, s.roma), el('div', 'ko', '→ ' + s.mean)); m.append(d); });
+    more.append(m);
+  }
+  if (c.type === '문장' && (c.key || c.hint)) { const h = el('div', 'sec'); h.append(el('div', 'lab', '핵심 표현')); if (c.key) h.append(el('div', 'jp', c.key)); if (c.hint) h.append(el('div', 'sub jp', '힌트 · ' + c.hint)); more.append(h); }
+  if (c.memo) { const m = el('div', 'sec'); m.append(el('div', 'lab', '메모'), el('div', 'sub', c.memo)); more.append(m); }
+  return more;
+}
+function emptyMsg() {
+  if (S.mode === '문장' && !S.hasSent) return '문장을 보려면 구글 스크립트를 새 코드로 바꿔야 해요. 단어와 표현은 지금처럼 쓸 수 있어요.';
+  if (S.mode === '데일리') return '외울 카드를 모두 외웠어요.';
+  if (S.mode === '복습') return '복습할 카드가 없어요. 몰라요를 누른 카드가 여기에 모여요.';
+  if (S.mode === '쓰기' && S.cat === '복습') return '복습할 카드가 없어요.';
+  return '이 분류에는 카드가 없어요.';
+}
+function dailyFoot() {
+  const w = S.cards.filter(c => c.type === '단어' && c.added), s = S.cards.filter(c => c.type === '문장' && c.src === '단어 카드');
+  return '외운 데일리 단어 ' + w.filter(known).length + '/' + w.length + ' · 문장 ' + s.filter(known).length + '/' + s.length;
+}
 function render() {
   app.replaceChildren();
   if (S.hidden) {
@@ -221,56 +363,100 @@ function render() {
   }
   app.append(filters());
   const c = cur();
-  if (!c) {
-    if (S.mode === '문장' && !S.hasSent) app.append(el('div', 'msg', '문장을 보려면 구글 스크립트를 새 코드로 바꿔야 해요. 단어와 표현은 지금처럼 쓸 수 있어요.'));
-    else app.append(el('div', 'msg', '이 분류에는 카드가 없어요.'));
-    if (!pipWin) app.append(settings()); return;
-  }
-  const card = el('div', 'card' + (S.idle && !S.more && !S.popping ? ' dim' : '') + (S.popping ? ' pop' : '')); S.popping = false;
+  if (!c) { app.append(el('div', 'msg', emptyMsg())); if (!pipWin) app.append(settings()); return; }
+  const writing = S.mode === '쓰기';
+  const card = el('div', 'card' + (S.idle && !S.more && !S.popping && !writing ? ' dim' : '') + (S.popping ? ' pop' : '')); S.popping = false;
   const bar = el('div', 'bar');
   const st = c.st;
   const where = st ? (st.next && st.next <= today() ? '복습 · 단계 ' + st.step : '단계 ' + st.step + ' · 다음 ' + st.next.slice(5).replace('-', '/')) : '새 ' + c.type;
-  bar.append(el('span', '', (S.pos + 1) + '/' + S.order.length + ' · ' + where));
+  const head = S.mode === '데일리' ? 'DAILY ' + c.type + ' · ' : S.mode === '복습' ? '몰라요 ' + (st ? st.ng : 0) + '번 · ' : '';
+  bar.append(el('span', '', (S.pos + 1) + '/' + S.order.length + ' · ' + head + where));
   const nav = el('div', 'nav');
   nav.append(btn('‹', 'ghost', () => go(-1), '이전 카드'), btn('›', 'ghost', () => go(1), '다음 카드'), btn('–', 'ghost', () => { S.hidden = true; render(); }, '창 숨기기'));
   bar.append(nav);
-  const body = el('div', 'body');
-  const tags = el('div', 'tags'); tags.append(el('span', 'tag', c.special ? '특별 읽기' : c.kind)); if (c.pos) tags.append(el('span', '', c.pos)); if (c.key) tags.append(el('span', 'jp', '핵심 ' + c.key));
-  const read = el('div', 'read'); read.append(el('span', 'h jp', c.read), el('span', 's', '/'), el('span', 's', c.roma));
-  const mean = el('div', 'mean');
-  if (S.hideMean) mean.append(el('span', 'hid', '뜻을 떠올려 보세요'), btn('뜻 보기', '', () => setHide(false)));
-  else mean.append(el('span', '', c.mean), btn('뜻 숨기기', '', () => setHide(true)));
-  const sent = c.type === '문장';
-  const hasMore = c.kanji.length || c.ex.length || c.memo || c.hint;
-  body.append(tags, el('div', 'word jp' + (sent ? ' sent' : ''), c.word), read, mean);
-  const ml = sent ? '힌트' : '한자·예문';
-  if (hasMore) body.append(btn(S.more ? ml + ' 접기' : ml + ' 보기', 'link', () => { S.more = !S.more; render(); }));
-  card.append(bar, body);
-  if (S.more) {
-    const more = el('div', 'more');
-    if (c.kanji.length || c.special) {
-      const k = el('div', 'kan');
-      c.kanji.forEach(x => { const r = el('div', 'k'); r.append(el('span', 'c jp', x.ch), el('span', 'n', x.n), el('span', 'jp', '음 ' + (x.on || '–') + ' · 훈 ' + (x.kun || '–') + (x.ko ? ' · ' + x.ko : ''))); k.append(r); });
-      if (c.special) k.append(el('div', 'n', c.special));
-      more.append(k);
-    }
-    if (c.ex.length) {
-      const ex = el('div', 'ex');
-      c.ex.forEach((s, i) => { const d = el('div'); d.append(el('div', 'jp', s)); if (c.exKo[i]) d.append(el('div', 'ko', c.exKo[i])); ex.append(d); });
-      more.append(ex);
-    }
-    if (c.hint) more.append(el('div', 'memo jp', '힌트 · ' + c.hint));
-    if (c.memo) more.append(el('div', 'memo', c.memo));
-    card.append(more);
+  card.append(bar);
+  if (writing) card.append(writePad(c));
+  else {
+    const body = el('div', 'body');
+    const tags = el('div', 'tags'); tags.append(el('span', 'tag', c.special ? '특별 읽기' : c.kind)); if (c.pos) tags.append(el('span', '', c.pos)); if (c.key) tags.append(el('span', 'jp', '핵심 ' + c.key));
+    const read = el('div', 'read'); read.append(el('span', 'h jp', c.read), el('span', 's', '/'), el('span', 's', c.roma));
+    const mean = el('div', 'mean');
+    if (S.hideMean) mean.append(el('span', 'hid', '뜻을 떠올려 보세요'), btn('뜻 보기', '', () => setHide(false)));
+    else mean.append(el('span', '', c.mean), btn('뜻 숨기기', '', () => setHide(true)));
+    const sent = c.type === '문장';
+    body.append(tags, el('div', 'word jp' + (sent ? ' sent' : ''), c.word), read, mean);
+    const hasMore = c.kanji.length || c.ex.length || c.memo || c.hint || c.key || c.mem.length || c.origin;
+    if (hasMore) body.append(btn(S.more ? '자세히 접기' : '자세히 보기 (예문·한자·읽는 법)', 'link', () => { S.more = !S.more; render(); }));
+    card.append(body);
+    if (S.more) card.append(detail(c));
   }
   const acts = el('div', 'acts'); acts.append(btn('몰라요 (다시)', '', () => mark(false)), btn('알아요', 'pri', () => mark(true)));
   card.append(acts);
   const foot = el('div', 'foot');
-  foot.append(el('span', S.noteErr ? 'err' : '', S.note || '복습 ' + S.counts.due + ' · 새 ' + S.mode + ' ' + S.counts.fresh + ' · 나중에 ' + S.counts.later));
+  const base = S.mode === '데일리' ? dailyFoot() + ' · 알아요 2번이면 외운 걸로 쳐요' : S.mode === '복습' ? '알아요를 2번 연속 누르면 복습에서 빠져요' : S.mode === '쓰기' ? '흐린 글씨 위에 마우스로 따라 써 보세요' : '복습 ' + S.counts.due + ' · 새 ' + S.mode + ' ' + S.counts.fresh + ' · 나중에 ' + S.counts.later;
+  foot.append(el('span', S.noteErr ? 'err' : '', S.note || base));
   card.append(foot);
   app.append(card);
+  if (writing) requestAnimationFrame(drawPad);
   if (!pipWin) app.append(settings());
 }
+
+let pad$ = null;
+S.ink = { key: null, strokes: [] };
+function clearInk() { S.ink = { key: S.order[S.pos], strokes: [] }; }
+function colorOf(v, doc) { const d = (doc || document).createElement('span'); d.style.color = 'var(' + v + ')'; (doc || document).body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }
+function writePad(c) {
+  if (S.ink.key !== S.order[S.pos]) clearInk();
+  const box = el('div', 'wbody');
+  const top = el('div', 'wtop');
+  top.append(el('span', 'h jp', c.read), el('span', 's', c.roma));
+  if (!S.hideMean) top.append(el('span', 's', '· ' + (c.mean.length > 40 ? c.mean.slice(0, 40) + '…' : c.mean)));
+  box.append(top);
+  const cv = el('canvas', 'pad'); cv.setAttribute('aria-label', '쓰기 연습 칸. 마우스로 따라 써 보세요.');
+  box.append(cv);
+  const tools = el('div', 'wtools');
+  tools.append(btn('지우기', '', () => { clearInk(); drawPad(); }), btn('한 획 취소', '', () => { S.ink.strokes.pop(); drawPad(); }),
+    btn(S.guide ? '흐린 글씨 끄기' : '흐린 글씨 켜기', '', () => { S.guide = !S.guide; try { localStorage.setItem('jp-guide', S.guide ? '1' : '0'); } catch (e) {} render(); }),
+    btn(S.big ? '칸 작게' : '칸 크게', '', () => { S.big = !S.big; try { localStorage.setItem('jp-big', S.big ? '1' : '0'); } catch (e) {} render(); }));
+  box.append(tools);
+  if (c.kanji.length) box.append(kanjiBox(c));
+  pad$ = { cv, c };
+  let cur$ = null;
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / pad$.cell, (e.clientY - r.top) / pad$.cell]; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); cur$ = [pt(e)]; S.ink.strokes.push(cur$); idleReset(); drawPad(); });
+  cv.addEventListener('pointermove', e => { if (!cur$) return; cur$.push(pt(e)); drawPad(); });
+  const end = () => { cur$ = null; idleReset(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  return box;
+}
+function drawPad() {
+  if (!pad$ || !pad$.cv.isConnected) return;
+  const { cv, c } = pad$;
+  const doc = cv.ownerDocument, win = doc.defaultView || window;
+  const chars = Array.from(c.word.replace(/\s/g, ''));
+  const par = cv.parentNode, pcs = win.getComputedStyle(par);
+  const avail = Math.max(160, (par.clientWidth || 360) - (parseFloat(pcs.paddingLeft) || 0) - (parseFloat(pcs.paddingRight) || 0) - 2);
+  let cell = c.type === '문장' ? (S.big ? 72 : 52) : (S.big ? 132 : 92);
+  if (cell > avail) cell = Math.floor(avail);
+  const cols = Math.max(1, Math.min(chars.length, Math.floor(avail / cell))), rows = Math.ceil(chars.length / cols);
+  pad$.cell = cell;
+  const W = cols * cell, H = rows * cell, dpr = win.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (!pad$.fontAsked && doc.fonts) { pad$.fontAsked = true; doc.fonts.load("48px 'Noto Sans JP'", chars.join('')).then(() => drawPad()).catch(() => {}); }
+  if (!pad$.col) pad$.col = [colorOf('--line', doc), colorOf('--mut', doc), colorOf('--ink', doc)];
+  const [line, mut, ink] = pad$.col;
+  chars.forEach((ch, i) => {
+    const x = (i % cols) * cell, y = Math.floor(i / cols) * cell;
+    g.strokeStyle = line; g.lineWidth = 1; g.setLineDash([]); g.strokeRect(x + .5, y + .5, cell - 1, cell - 1);
+    g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x + cell / 2, y + 4); g.lineTo(x + cell / 2, y + cell - 4); g.moveTo(x + 4, y + cell / 2); g.lineTo(x + cell - 4, y + cell / 2); g.stroke(); g.setLineDash([]);
+    if (S.guide) { g.save(); g.globalAlpha = .22; g.fillStyle = mut; g.font = Math.round(cell * .78) + "px 'Noto Sans JP', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, x + cell / 2, y + cell / 2 + cell * .04); g.restore(); }
+  });
+  g.strokeStyle = ink; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = Math.max(3, cell / 16);
+  S.ink.strokes.forEach(s => { g.beginPath(); s.forEach(([px, py], j) => { const X = px * cell, Y = py * cell; if (j) g.lineTo(X, Y); else { g.moveTo(X, Y); g.lineTo(X + .01, Y); } }); g.stroke(); });
+}
+function setHide(v) { S.hideMean = v; try { localStorage.setItem('jp-hide-mean', v ? '1' : '0'); } catch (e) {} render(); }
+
 function settings() {
   const box = el('div');
   const set = el('div', 'set'); const lab = el('label', '', '자동 넘김'); lab.htmlFor = 'rot';
@@ -290,7 +476,6 @@ function settings() {
   box.append(set, row2, row3);
   return box;
 }
-function setHide(v) { S.hideMean = v; try { localStorage.setItem('jp-hide-mean', v ? '1' : '0'); } catch (e) {} render(); }
 
 let ntfT, popT;
 function notifyText(c) {
@@ -299,7 +484,7 @@ function notifyText(c) {
   return t.slice(0, 290);
 }
 async function sendNotify() {
-  if (!S.order.length) return;
+  if (!S.order.length || S.mode === '쓰기') return;
   S.pos = (S.pos + 1) % S.order.length; S.more = false; S.note = '';
   const c = cur(); render();
   if (S.popMode) {
@@ -333,13 +518,15 @@ async function setNotify(v) {
   render();
 }
 let idleT, rotT;
-function wake() { S.poppedOpen = false; clearTimeout(popT); if (S.idle) { S.idle = false; render(); } clearTimeout(idleT); idleT = setTimeout(() => { S.idle = true; render(); }, 20000); }
-function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.hidden && S.order.length) { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
+function idleReset() { clearTimeout(idleT); idleT = setTimeout(() => { if (S.mode === '쓰기') return; S.idle = true; render(); }, 20000); }
+function wake() { S.poppedOpen = false; clearTimeout(popT); if (S.idle) { S.idle = false; render(); } idleReset(); }
+function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.hidden && S.order.length && S.mode !== '쓰기') { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
 function onKey(e) {
   if (e.target && /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === 'ArrowRight') { wake(); go(1); } else if (e.key === 'ArrowLeft') { wake(); go(-1); } else if (e.key === 'Escape') { S.poppedOpen = false; clearTimeout(popT); S.hidden = !S.hidden; render(); }
 }
 document.addEventListener('keydown', onKey);
+window.addEventListener('resize', () => { if (S.mode === '쓰기') drawPad(); });
 
 let pipWin = null;
 async function openPip() {
@@ -353,6 +540,7 @@ async function openPip() {
   pipWin.document.body.classList.add('pip');
   pipWin.document.body.append(app);
   pipWin.document.addEventListener('keydown', onKey);
+window.addEventListener('resize', () => { if (S.mode === '쓰기') drawPad(); });
   S.hideMeanBefore = S.hideMean; S.hideMean = true; S.hidden = false; S.more = false; S.pipMsg = '';
   pipWin.addEventListener('pagehide', () => {
     document.body.append(app); pipWin = null;
@@ -375,10 +563,11 @@ async function start() {
   if (!API) { setup(); return; }
   app.replaceChildren(el('div', 'msg', '일본어 단어장을 불러오는 중이에요…'));
   try {
-    const j = await api();
+    const [j, x] = await Promise.all([api(), fetch('./ex-read.json?v=20261215b').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    EXR = x || {};
     build(j.words || [], j.status || [], j.sentences, j.sstatus || []);
     if (!S.cards.length) { fail('단어장에서 단어를 읽지 못했어요.'); return; }
-    if (S.mode === '문장' && !S.hasSent) S.mode = '단어', S.cat = '';
+    if (S.mode === '문장' && !S.hasSent) { S.mode = '단어'; S.cat = ''; order(); }
     render(); wake(); timer();
     if (S.notify > 0) {
       if (!(typeof Notification !== 'undefined' && Notification.permission === 'granted')) { S.popMode = true; S.nmsg = S.notify + '분마다 접힌 카드가 펼쳐졌다가 30초 뒤 다시 접혀요.'; render(); }
