@@ -90,31 +90,58 @@ body.pip .wtools button{min-height:28px;font-size:12px;padding:0 6px}
 {
 const GAPS = [0, 1, 3, 7, 14, 30];
 const MODES = ['데일리', '단어', '표현', '문장', '복습', '쓰기'];
+const TOPICS = ["숫자", "세는 말", "날짜", "요일·주", "시간·때", "사람·가족", "직업", "회사·일", "학교·공부", "음식·음료", "식당·카페", "쇼핑·돈", "교통·길", "장소·건물", "방향·위치", "여행·숙박", "나라·언어", "집·생활", "전자제품", "옷·소품", "몸·건강", "동물", "계절·날씨·자연", "취미·운동", "명절·행사", "감정·마음", "색깔", "모양·크기·성질", "평가·느낌", "일상 동작", "지시어·의문사", "정도·빈도", "대답·연결"];
 const CATS = {
   '데일리': [],
-  '단어': ['히라가나', '가타카나', '한자', '수사·세는 말', '날짜·시간', '명사', '동사', '형용사', '부사', '대명사·의문사', '기타'],
+  '단어': ['히라가나', '가타카나'].concat(TOPICS, ['기타']),
   '표현': ['인사', '맞장구·대답', '부탁·질문', '문형', '가게·식당', '기타'],
   '문장': ['매일 카드', '기초 문장', '직접 추가'],
   '복습': ['단어', '표현', '문장'],
-  '쓰기': ['데일리', '복습', '한자 단어', '단어', '표현', '문장']
+  '쓰기': ['데일리', '복습', '히라가나', '가타카나', '한자 단어', '단어', '표현', '문장']
 };
 const DAILY_W = 3, DAILY_S = 2, KNOWN_STEP = 2;
-function posCat(p) {
-  p = p || ''; const f = p.split(/[·(]/)[0].trim();
-  if (f === '명사') return '명사'; if (f === '동사') return '동사'; if (/형용사/.test(f)) return '형용사'; if (f === '부사') return '부사';
-  if (f === '대명사' || f === '의문사') return '대명사·의문사'; return '기타';
-}
-const NUM_W = /^[一二三四五六七八九十百千万零〇]+(つ|個|本|枚|人|円|回|階|歳|匹|冊|台|杯|番|か月|月|日|時|分|年)?$|^(ひと|ふた|みっ|よっ|いつ|むっ|なな|やっ|ここの)つ$|^とお$|^ゼロ$/;
-const DATE_W = /^[一二三四五六七八九十]+日$|明後日|一昨日|昨夜|おととし|誕生日|夏休み|冬休み|^[〜~]?ごろ$|曜日|今日|明日|昨日|今朝|今晩|今年|去年|来年|今月|来月|先月|今週|来週|先週|毎日|毎朝|毎晩|毎週|毎月|毎年|午前|午後|夕方|週末|^(朝|昼|夜|晩|春|夏|秋|冬|月|年|日|時|分|半|週|時間|時計|あさって|おととい|いつ|ごろ|〜時|〜分)$|^[〜~]?(時|分|日|月|年|週間|か月|曜日)$/;
-const DATE_M = /요일|오늘|내일|모레|어제|그저께|올해|내년|작년|이번 달|다음 달|지난달|이번 주|다음 주|지난주|주말|매일|매주|매달|매년|오전|오후|언제|몇 시|날짜|계절|^① ?(봄|여름|가을|겨울|아침|낮|저녁|밤)(?=$|[\s,(②])/;
-function wordCats(r, kind) {
-  const w = r[0] || '', p = r[4] || '', m = r[5] || '';
-  const out = [kind];
-  if (/수사|세는 말/.test(p) || NUM_W.test(w)) out.push('수사·세는 말');
-  if ((DATE_W.test(w) && !/飯|食|時計/.test(w)) || DATE_M.test(m)) out.push('날짜·시간');
-  out.push(posCat(p));
+let TOPIC = {};
+const wordCats = r => [TOPIC[r[0]] || '기타'];
+const KANA_ROWS = [
+  ['기본 글자', 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん',
+    'a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa o n',
+    '아 이 우 에 오 카 키 쿠 케 코 사 시 스 세 소 타 치 츠 테 토 나 니 누 네 노 하 히 후 헤 호 마 미 무 메 모 야 유 요 라 리 루 레 로 와 오 응'],
+  ['탁음·반탁음', 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ',
+    'ga gi gu ge go za ji zu ze zo da ji zu de do ba bi bu be bo pa pi pu pe po',
+    '가 기 구 게 고 자 지 즈 제 조 다 지 즈 데 도 바 비 부 베 보 파 피 푸 페 포'],
+  ['요음', 'きゃきゅきょしゃしゅしょちゃちゅちょにゃにゅにょひゃひゅひょみゃみゅみょりゃりゅりょぎゃぎゅぎょじゃじゅじょびゃびゅびょぴゃぴゅぴょ',
+    'kya kyu kyo sha shu sho cha chu cho nya nyu nyo hya hyu hyo mya myu myo rya ryu ryo gya gyu gyo ja ju jo bya byu byo pya pyu pyo',
+    '캬 큐 쿄 샤 슈 쇼 챠 츄 쵸 냐 뉴 뇨 햐 휴 효 먀 뮤 묘 랴 류 료 갸 규 교 자 주 조 뱌 뷰 뵤 퍄 퓨 표']
+];
+const KANA_MEMO = {
+  'か': '단어 첫머리에서는 \'카\', 가운데나 끝에서는 \'까\'에 가깝게 들려요.', 'た': '단어 첫머리에서는 \'타\', 가운데나 끝에서는 \'따\'에 가깝게 들려요.',
+  'つ': '\'츠\'와 \'쓰\' 사이 소리예요.', 'ふ': '\'후\'와 \'흐\' 사이 소리예요. 입술을 살짝 모아요.',
+  'は': '조사 \'~은/는\'으로 쓸 때는 \'와(wa)\'로 읽어요.', 'へ': '조사 \'~에/로\'로 쓸 때는 \'에(e)\'로 읽어요.',
+  'を': '조사 \'~을/를\'로만 써요. 소리는 お와 같아요.', 'ん': '뒤 글자에 따라 ㄴ·ㅁ·ㅇ 받침처럼 소리 나요.',
+  'ぢ': 'じ와 소리가 같아요. 드물게 써요.', 'づ': 'ず와 소리가 같아요. 드물게 써요.',
+  'シ': 'ツ(츠)와 헷갈리기 쉬워요. シ는 점을 왼쪽에 찍고 마지막 획을 아래에서 위로 올려요.', 'ツ': 'シ(시)와 헷갈리기 쉬워요. ツ는 점을 위에 찍고 마지막 획을 위에서 아래로 내려요.',
+  'ソ': 'ン(응)과 헷갈리기 쉬워요. ソ는 마지막 획을 위에서 아래로 내려요.', 'ン': 'ソ(소)와 헷갈리기 쉬워요. ン은 마지막 획을 아래에서 위로 올려요.',
+  'ヲ': '조사 を를 가타카나로 쓴 글자예요. 거의 쓰지 않아요.'
+};
+const toKata = t => Array.from(t).map(ch => String.fromCharCode(ch.charCodeAt(0) + 0x60)).join('');
+function kanaCards(kst) {
+  const out = [];
+  ['히라가나', '가타카나'].forEach(script => {
+    KANA_ROWS.forEach(([group, chars, roma, ko]) => {
+      const rs = roma.split(' '), ks = ko.split(' '), list = [];
+      const a = Array.from(chars);
+      for (let i = 0; i < a.length; i++) { const c = a[i]; if (/[ゃゅょ]/.test(c)) list[list.length - 1] += c; else list.push(c); }
+      list.forEach((h, i) => {
+        const k = toKata(h), w = script === '히라가나' ? h : k;
+        const memo = script === '히라가나' ? (KANA_MEMO[h] || '') : [/[はへを]/.test(h) ? '' : KANA_MEMO[h], KANA_MEMO[k]].filter(Boolean).join(' ');
+        out.push({ type: '단어', kana: true, cats: [script], row: null, word: w, read: script === '히라가나' ? k : h, roma: rs[i], kind: script, pos: group, mean: ks[i], ex: [], exKo: [], kanji: [], special: '', memo, added: '', sheetKnown: false, origin: '', mem: [], st: kst[script + w] || null });
+      });
+    });
+  });
   return out;
 }
+let KST = {};
+try { KST = JSON.parse(localStorage.getItem('jp-kana') || '{}') || {}; } catch (e) {}
 function exprCat(p) { p = p || ''; if (/가게|식당|편의점|카페|점원|술자리/.test(p)) return '가게·식당'; if (/부탁|질문/.test(p)) return '부탁·질문'; if (/문형/.test(p)) return '문형'; if (/맞장구|대답|승낙|사양|정정|동의|감상/.test(p)) return '맞장구·대답'; if (/인사/.test(p)) return '인사'; return '기타'; }
 function sentCat(src) { return src === '단어 카드' ? '매일 카드' : src === '기초 문장' ? '기초 문장' : '직접 추가'; }
 const app = document.getElementById('app');
@@ -184,11 +211,12 @@ function build(src, rec, sents, srec) {
     const kj = parseKanji(r[8]);
     const type = r[3] === '표현' ? '표현' : '단어';
     const kind = kindOf(r[0], r[3]);
-    S.cards.push({ type, cats: type === '표현' ? [exprCat(r[4])] : wordCats(r, kind), row, word: r[0], read: r[1] || '', roma: r[2] || '', kind, pos: r[4] || '', mean: r[5] || '', ex: split2(r[6]), exKo: split2(r[7]), kanji: kj.list, special: kj.special, memo: r[13] || '', added: r[9] || '', sheetKnown: r[10] === '앎', origin: origin(r[4]), mem: [], st: st[row] || null });
+    S.cards.push({ type, cats: type === '표현' ? [exprCat(r[4])] : wordCats(r), row, word: r[0], read: r[1] || '', roma: r[2] || '', kind, pos: r[4] || '', mean: r[5] || '', ex: split2(r[6]), exKo: split2(r[7]), kanji: kj.list, special: kj.special, memo: r[13] || '', added: r[9] || '', sheetKnown: r[10] === '앎', origin: origin(r[4]), mem: [], st: st[row] || null });
   });
   S.hasSent = Array.isArray(sents);
   const byWord = {};
   S.cards.forEach((c, i) => { byWord[c.word] = i; });
+  S.cards.push(...kanaCards(KST));
   (sents || []).forEach((r, i) => {
     if (!r || !r[0]) return;
     const row = i + 2;
@@ -204,7 +232,7 @@ const known = c => (c.st && c.st.step >= KNOWN_STEP) || (!c.st && c.sheetKnown);
 const inReview = c => !!(c.st && c.st.ng > 0 && (c.st.res === '몰라요' || c.st.step < KNOWN_STEP));
 function dailyList() {
   const pick = (type, n, isDaily) => {
-    const all = []; S.cards.forEach((c, i) => { if (c.type === type) all.push(i); });
+    const all = []; S.cards.forEach((c, i) => { if (c.type === type && !c.kana) all.push(i); });
     const d = all.filter(i => isDaily(S.cards[i])).sort((a, b) => S.cards[a].added.localeCompare(S.cards[b].added) || S.cards[a].row - S.cards[b].row);
     const rest = all.filter(i => !isDaily(S.cards[i]));
     return d.concat(rest).filter(i => !known(S.cards[i])).slice(0, n);
@@ -219,9 +247,11 @@ function writeList() {
   const src = S.cat || '데일리';
   if (src === '데일리') return dailyList();
   if (src === '복습') return reviewList();
+  if (src === '히라가나' || src === '가타카나') return kanaList(src);
   if (src === '한자 단어') { const o = []; S.cards.forEach((c, i) => { if (c.type !== '문장' && /[一-鿿々]/.test(c.word)) o.push(i); }); return dueSort(o); }
-  const o = []; S.cards.forEach((c, i) => { if (c.type === src) o.push(i); }); return dueSort(o);
+  const o = []; S.cards.forEach((c, i) => { if (c.type === src && !c.kana) o.push(i); }); return dueSort(o);
 }
+function kanaList(script) { const o = []; S.cards.forEach((c, i) => { if (c.kana && c.cats[0] === script) o.push(i); }); dueSort(o); return o; }
 function dueSort(list) {
   const t = today(), due = [], fresh = [], later = [];
   list.forEach(i => { const c = S.cards[i]; if (!c.st) fresh.push(i); else if (!c.st.next || c.st.next <= t) due.push(i); else later.push(i); });
@@ -235,7 +265,8 @@ function order(keep) {
   if (S.mode === '데일리') S.order = dailyList();
   else if (S.mode === '복습') S.order = reviewList(S.cat);
   else if (S.mode === '쓰기') S.order = writeList();
-  else { const o = []; S.cards.forEach((c, i) => { if (c.type === S.mode && (!S.cat || c.cats.includes(S.cat))) o.push(i); }); S.order = dueSort(o); }
+  else if (S.mode === '단어' && (S.cat === '히라가나' || S.cat === '가타카나')) S.order = kanaList(S.cat);
+  else { const o = []; S.cards.forEach((c, i) => { if (c.type === S.mode && (S.cat ? c.cats.includes(S.cat) : !c.kana)) o.push(i); }); S.order = dueSort(o); }
   if (!keep) { S.pos = 0; return; }
   const at = S.order.indexOf(prevId);
   S.pos = S.order.length ? (at >= 0 ? at + 1 : prevPos) % S.order.length : 0;
@@ -247,7 +278,7 @@ function modeCount(m) {
   if (m === '복습') return reviewList().length;
   if (m === '쓰기') return '';
   if (m === '문장' && !S.hasSent) return '–';
-  return S.cards.filter(c => c.type === m).length;
+  return S.cards.filter(c => c.type === m && !c.kana).length;
 }
 function filters() {
   const f = el('div', 'fil');
@@ -262,7 +293,7 @@ function filters() {
     const sel = el('select'); sel.setAttribute('aria-label', S.mode === '쓰기' ? '쓸 카드' : '분류');
     if (S.mode !== '쓰기') {
       const pool = S.mode === '복습' ? reviewList().map(i => S.cards[i]) : S.cards.filter(c => c.type === S.mode);
-      const o0 = el('option', '', '전체 ' + pool.length); o0.value = ''; sel.append(o0);
+      const o0 = el('option', '', '전체 ' + (S.mode === '단어' ? pool.filter(c => !c.kana).length : pool.length)); o0.value = ''; sel.append(o0);
       CATS[S.mode].forEach(k => { const n = pool.filter(c => S.mode === '복습' ? c.type === k : c.cats.includes(k)).length; if (!n) return; const o = el('option', '', k + ' ' + n); o.value = k; if (k === S.cat) o.selected = true; sel.append(o); });
     } else {
       CATS['쓰기'].forEach(k => { const o = el('option', '', k); o.value = k; if (k === S.cat) o.selected = true; sel.append(o); });
@@ -294,6 +325,12 @@ async function mark(ok) {
     if (S.pos >= S.order.length) S.pos = 0;
   }
   S.more = false; render();
+  if (c.kana) {
+    KST[c.kind + c.word] = c.st;
+    try { localStorage.setItem('jp-kana', JSON.stringify(KST)); S.note = c.word + ' · ' + label + ' · 이 브라우저에 기록했어요'; }
+    catch (e) { S.note = c.word + ' 기록을 저장하지 못했어요.'; S.noteErr = true; }
+    render(); return;
+  }
   try {
     await api({ kind: c.type === '문장' ? '문장' : '단어', row: c.row, word: c.word, read: c.read, mean: c.mean, step: c.st.step, next: c.st.next, last: c.st.last, res: c.st.res, okCount: c.st.ok, ngCount: c.st.ng });
     S.note = c.word + ' · ' + label + ' · 기록했어요';
@@ -368,7 +405,7 @@ function render() {
   const card = el('div', 'card' + (S.idle && !S.more && !S.popping && !writing ? ' dim' : '') + (S.popping ? ' pop' : '')); S.popping = false;
   const bar = el('div', 'bar');
   const st = c.st;
-  const where = st ? (st.next && st.next <= today() ? '복습 · 단계 ' + st.step : '단계 ' + st.step + ' · 다음 ' + st.next.slice(5).replace('-', '/')) : '새 ' + c.type;
+  const where = st ? (st.next && st.next <= today() ? '복습 · 단계 ' + st.step : '단계 ' + st.step + ' · 다음 ' + st.next.slice(5).replace('-', '/')) : '새 ' + (c.kana ? '글자' : c.type);
   const head = S.mode === '데일리' ? 'DAILY ' + c.type + ' · ' : S.mode === '복습' ? '몰라요 ' + (st ? st.ng : 0) + '번 · ' : '';
   bar.append(el('span', '', (S.pos + 1) + '/' + S.order.length + ' · ' + head + where));
   const nav = el('div', 'nav');
@@ -379,7 +416,7 @@ function render() {
   else {
     const body = el('div', 'body');
     const tags = el('div', 'tags'); tags.append(el('span', 'tag', c.special ? '특별 읽기' : c.kind)); if (c.pos) tags.append(el('span', '', c.pos)); if (c.key) tags.append(el('span', 'jp', '핵심 ' + c.key));
-    const read = el('div', 'read'); read.append(el('span', 'h jp', c.read), el('span', 's', '/'), el('span', 's', c.roma));
+    const read = el('div', 'read'); if (c.kana) read.append(el('span', 's', c.kind === '히라가나' ? '가타카나' : '히라가나')); read.append(el('span', 'h jp', c.read), el('span', 's', '/'), el('span', 's', c.roma));
     const mean = el('div', 'mean');
     if (S.hideMean) mean.append(el('span', 'hid', '뜻을 떠올려 보세요'), btn('뜻 보기', '', () => setHide(false)));
     else mean.append(el('span', '', c.mean), btn('뜻 숨기기', '', () => setHide(true)));
@@ -393,7 +430,7 @@ function render() {
   const acts = el('div', 'acts'); acts.append(btn('몰라요 (다시)', '', () => mark(false)), btn('알아요', 'pri', () => mark(true)));
   card.append(acts);
   const foot = el('div', 'foot');
-  const base = S.mode === '데일리' ? dailyFoot() + ' · 알아요 2번이면 외운 걸로 쳐요' : S.mode === '복습' ? '알아요를 2번 연속 누르면 복습에서 빠져요' : S.mode === '쓰기' ? '흐린 글씨 위에 마우스로 따라 써 보세요' : '복습 ' + S.counts.due + ' · 새 ' + S.mode + ' ' + S.counts.fresh + ' · 나중에 ' + S.counts.later;
+  const base = S.mode === '데일리' ? dailyFoot() + ' · 알아요 2번이면 외운 걸로 쳐요' : S.mode === '복습' ? '알아요를 2번 연속 누르면 복습에서 빠져요' : S.mode === '쓰기' ? '흐린 글씨 위에 마우스로 따라 써 보세요' : '복습 ' + S.counts.due + ' · 새 ' + (c.kana ? '글자' : S.mode) + ' ' + S.counts.fresh + ' · 나중에 ' + S.counts.later;
   foot.append(el('span', S.noteErr ? 'err' : '', S.note || base));
   card.append(foot);
   app.append(card);
@@ -563,8 +600,8 @@ async function start() {
   if (!API) { setup(); return; }
   app.replaceChildren(el('div', 'msg', '일본어 단어장을 불러오는 중이에요…'));
   try {
-    const [j, x] = await Promise.all([api(), fetch('./ex-read.json?v=20261215b').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
-    EXR = x || {};
+    const [j, x, t] = await Promise.all([api(), fetch('./ex-read.json?v=20261215c').then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch('./topics.json?v=20261215c').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    EXR = x || {}; TOPIC = (t && t.map) || {};
     build(j.words || [], j.status || [], j.sentences, j.sstatus || []);
     if (!S.cards.length) { fail('단어장에서 단어를 읽지 못했어요.'); return; }
     if (S.mode === '문장' && !S.hasSent) { S.mode = '단어'; S.cat = ''; order(); }
