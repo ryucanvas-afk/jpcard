@@ -74,6 +74,8 @@ body.pip .word.sent{font-size:18px}
 .exi{display:flex;flex-direction:column;gap:1px}
 .k a,.more a{color:var(--acc)}
 .fil .cnt{font-size:11px;opacity:.8}
+a.sw{display:inline-flex;align-items:center;min-height:34px;padding:0 10px;font-size:13px;border:1px solid var(--line);border-radius:6px;color:var(--acc);text-decoration:none;background:var(--card)}
+body.pip a.sw{display:none}
 .wbody{padding:10px 12px 4px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .wtop{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:14px}.wtop .h{font-size:17px}.wtop .s{color:var(--mut)}
 canvas.pad{display:block;margin:0 auto;touch-action:none;cursor:crosshair;border-radius:4px;background:var(--card)}
@@ -325,6 +327,7 @@ function modeCount(m) {
 }
 function filters() {
   const f = el('div', 'fil');
+  const sw = el('a', 'sw', 'English'); sw.href = './en/'; sw.setAttribute('aria-label', '영어 카드로 가기'); f.append(sw);
   MODES.forEach(m => {
     const n = modeCount(m);
     const b = btn(m === '데일리' ? 'DAILY' : m, '', () => setMode(m));
