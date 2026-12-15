@@ -2,7 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="일본어 카드">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#2f5d8a">
 <title>일본어 카드</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -102,6 +109,11 @@ body.pip .wtools button{min-height:28px;font-size:12px;padding:0 6px}
 @keyframes pop{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
 .card.pop{animation:pop .35s ease-out}
 @media (prefers-reduced-motion:reduce){.card{transition:none}.card.pop{animation:none}}
+
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}button,a{touch-action:manipulation}.card.dim{opacity:1}}
+@supports (padding:env(safe-area-inset-top)){body{padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}body.pip{padding:0}}
+canvas.pad{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.offl{font-size:12px;color:var(--mut);margin:-2px 0 6px}
 </style>
 </head>
 <body>
@@ -201,13 +213,22 @@ const stamp = () => { const d = new Date(); return ymd(d) + ' ' + pad(d.getHours
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function btn(label, cls, fn, aria) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', e => { e.stopPropagation(); wake(); fn(); }); return b; }
 
+const PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
 let API = '';
 try { API = localStorage.getItem('jp-api') || ''; } catch (e) {}
 async function api(body) {
-  const r = body ? await fetch(API, { method: 'POST', body: JSON.stringify(body) }) : await fetch(API + '?t=' + Date.now());
-  const j = await r.json();
-  if (!j || !j.ok) throw new Error((j && j.error) || 'api');
-  return j;
+  if (body) { const r = await fetch(API, { method: 'POST', body: JSON.stringify(body) }); const j = await r.json(); if (!j || !j.ok) throw new Error((j && j.error) || 'api'); return j; }
+  try {
+    const r = await fetch(API + '?t=' + Date.now()); const j = await r.json();
+    if (!j || !j.ok) throw new Error((j && j.error) || 'api');
+    S.offline = ''; try { localStorage.setItem('jp-last', JSON.stringify(j)); localStorage.setItem('jp-last-at', stamp()); } catch (e) {}
+    return j;
+  } catch (e) {
+    let c = null; try { c = JSON.parse(localStorage.getItem('jp-last') || 'null'); } catch (x) {}
+    if (!c) throw e;
+    S.offline = '인터넷에 연결되지 않아 ' + (localStorage.getItem('jp-last-at') || '') + '에 불러온 카드를 보여 줘요. 알아요·몰라요 기록은 인터넷이 연결돼야 저장돼요.'; return c;
+  }
 }
 let EXR = {};
 const SR = {};
@@ -552,6 +573,7 @@ function render() {
     app.append(m); return;
   }
   app.append(filters());
+  if (S.offline) app.append(el('div', 'offl', S.offline));
   const c = cur();
   if (!c) { app.append(el('div', 'msg', emptyMsg())); if (!pipWin) app.append(settings()); return; }
   const writing = S.mode === '쓰기';
@@ -703,7 +725,7 @@ function settings() {
   const sel = el('select'); sel.id = 'rot';
   [[0, '끄기'], [1, '1분'], [3, '3분'], [5, '5분']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.rotate) o.selected = true; sel.append(o); });
   sel.addEventListener('change', () => { S.rotate = +sel.value; try { localStorage.setItem('jp-rotate', sel.value); } catch (e) {} timer(); });
-  set.append(lab, sel, el('span', '', '← → 넘기기 · Esc 숨기기'), btn('주소 바꾸기', 'link', () => setup()));
+  set.append(lab, sel); if (!PHONE) set.append(el('span', '', '← → 넘기기 · Esc 숨기기')); set.append(btn('주소 바꾸기', 'link', () => setup()));
   const lab2 = el('label', '', '알림으로 띄우기'); lab2.htmlFor = 'ntf';
   const sel2 = el('select'); sel2.id = 'ntf';
   [[0, '끄기'], [10, '10분마다'], [20, '20분마다'], [30, '30분마다'], [60, '1시간마다']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.notify) o.selected = true; sel2.append(o); });
@@ -713,7 +735,7 @@ function settings() {
   const row3 = el('div', 'set');
   row3.append(btn('항상 위에 띄우기', '', openPip), el('span', '', '작은 창이 다른 창 위에 계속 떠 있어요'));
   if (S.pipMsg) row3.append(el('div', 'pipmsg err', S.pipMsg));
-  box.append(set, row2, row3);
+  box.append(set); if (!PHONE) box.append(row2, row3);
   return box;
 }
 
@@ -758,7 +780,7 @@ async function setNotify(v) {
   render();
 }
 let idleT, rotT;
-function idleReset() { clearTimeout(idleT); idleT = setTimeout(() => { if (S.mode === '쓰기' || S.pick) return; S.idle = true; render(); }, 20000); }
+function idleReset() { clearTimeout(idleT); idleT = setTimeout(() => { if (S.mode === '쓰기' || S.pick || PHONE) return; S.idle = true; render(); }, 20000); }
 function wake() { S.poppedOpen = false; clearTimeout(popT); if (S.idle) { S.idle = false; render(); } idleReset(); }
 function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.pick && !S.hidden && S.order.length && S.mode !== '쓰기') { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
 function onKey(e) {

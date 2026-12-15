@@ -2,7 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="영어 카드">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#8a4b2f">
 <title>영어 카드</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -111,6 +118,11 @@ button.say.ghost{min-height:32px;min-width:32px;padding:0 6px}
 .sec{display:flex;flex-direction:column;gap:2px;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
 .lab{font-size:12px;color:var(--mut)}.sub{font-size:13px;color:var(--mut)}
 body.pip a.sw{display:none}body.pip .word.en{font-size:22px}body.pip .word.en.sent{font-size:17px}
+
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}button,a{touch-action:manipulation}.card.dim{opacity:1}}
+@supports (padding:env(safe-area-inset-top)){body{padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}body.pip{padding:0}}
+canvas.pad{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.offl{font-size:12px;color:var(--mut);margin:-2px 0 6px}
 </style>
 </head>
 <body>
@@ -155,13 +167,22 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function btn(label, cls, fn, aria) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.addEventListener('click', e => { e.stopPropagation(); wake(); fn(); }); return b; }
 function link(text, href, blank) { const a = el('a', '', text); a.href = href; if (blank) { a.target = '_blank'; a.rel = 'noopener'; } return a; }
 
+const PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
 let API = '';
 try { API = localStorage.getItem('jp-api') || ''; } catch (e) {}
 async function api(body) {
-  const r = body ? await fetch(API, { method: 'POST', body: JSON.stringify(body) }) : await fetch(API + '?lang=en&t=' + Date.now());
-  const j = await r.json();
-  if (!j || !j.ok) throw new Error((j && j.error) || 'api');
-  return j;
+  if (body) { const r = await fetch(API, { method: 'POST', body: JSON.stringify(body) }); const j = await r.json(); if (!j || !j.ok) throw new Error((j && j.error) || 'api'); return j; }
+  try {
+    const r = await fetch(API + '?lang=en&t=' + Date.now()); const j = await r.json();
+    if (!j || !j.ok) throw new Error((j && j.error) || 'api');
+    S.offline = ''; try { localStorage.setItem('en-last', JSON.stringify(j)); localStorage.setItem('en-last-at', stamp()); } catch (e) {}
+    return j;
+  } catch (e) {
+    let c = null; try { c = JSON.parse(localStorage.getItem('en-last') || 'null'); } catch (x) {}
+    if (!c) throw e;
+    S.offline = '인터넷에 연결되지 않아 ' + (localStorage.getItem('en-last-at') || '') + '에 불러온 카드를 보여 줘요. 알아요·몰라요 기록은 인터넷이 연결돼야 저장돼요.'; return c;
+  }
 }
 
 let voice = null;
@@ -413,6 +434,7 @@ function render() {
     app.append(m); return;
   }
   app.append(filters());
+  if (S.offline) app.append(el('div', 'offl', S.offline));
   const c = cur();
   if (!c) { app.append(el('div', 'msg', emptyMsg())); if (!pipWin) app.append(settings()); return; }
   const card = el('div', 'card' + (S.idle && !S.more && !S.popping ? ' dim' : '') + (S.popping ? ' pop' : '')); S.popping = false;
@@ -457,7 +479,7 @@ function settings() {
   const sel = el('select'); sel.id = 'rot';
   [[0, '끄기'], [1, '1분'], [3, '3분'], [5, '5분']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.rotate) o.selected = true; sel.append(o); });
   sel.addEventListener('change', () => { S.rotate = +sel.value; try { localStorage.setItem('en-rotate', sel.value); } catch (e) {} timer(); });
-  set.append(lab, sel, el('span', '', '← → 넘기기 · Esc 숨기기'), btn('주소 바꾸기', 'link', () => setup()));
+  set.append(lab, sel); if (!PHONE) set.append(el('span', '', '← → 넘기기 · Esc 숨기기')); set.append(btn('주소 바꾸기', 'link', () => setup()));
   const lab2 = el('label', '', '알림으로 띄우기'); lab2.htmlFor = 'ntf';
   const sel2 = el('select'); sel2.id = 'ntf';
   [[0, '끄기'], [10, '10분마다'], [20, '20분마다'], [30, '30분마다'], [60, '1시간마다']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === S.notify) o.selected = true; sel2.append(o); });
@@ -472,7 +494,7 @@ function settings() {
   [['0', '영어 보기'], ['1', '한국어 보고 영어 떠올리기']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if ((S.hideEn ? '1' : '0') === v) o.selected = true; sel0.append(o); });
   sel0.addEventListener('change', () => setHideEn(sel0.value === '1'));
   row0.append(lab0, sel0);
-  box.append(row0, set, row2, row3);
+  box.append(row0, set); if (!PHONE) box.append(row2, row3);
   return box;
 }
 
@@ -517,7 +539,7 @@ async function setNotify(v) {
   render();
 }
 let idleT, rotT;
-function idleReset() { clearTimeout(idleT); idleT = setTimeout(() => { if (S.mode === '쓰기' || S.pick) return; S.idle = true; render(); }, 20000); }
+function idleReset() { clearTimeout(idleT); idleT = setTimeout(() => { if (S.mode === '쓰기' || S.pick || PHONE) return; S.idle = true; render(); }, 20000); }
 function wake() { S.poppedOpen = false; clearTimeout(popT); if (S.idle) { S.idle = false; render(); } idleReset(); }
 function timer() { clearInterval(rotT); if (S.rotate > 0) rotT = setInterval(() => { if (!S.more && !S.pick && !S.hidden && S.order.length && S.mode !== '쓰기') { S.pos = (S.pos + 1) % S.order.length; S.note = ''; render(); } }, S.rotate * 60000); }
 function onKey(e) {
