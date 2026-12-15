@@ -63,6 +63,8 @@ body.pip .mini{border-radius:0}
 .fil button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:500}
 .fil select{min-height:34px;font-size:13px;margin-left:auto}
 .word.sent{font-size:22px;line-height:1.4}
+.wrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wrow button{flex:none;min-height:34px;font-size:13px;padding:0 10px}
+.fil button.back{color:var(--acc);border-color:var(--acc)}
 body.pip .fil{margin:0;padding:4px 8px;gap:3px;border-bottom:1px solid var(--line);background:var(--card)}
 body.pip .fil button,body.pip .fil select{min-height:28px;font-size:12px;padding:0 6px}
 body.pip .word.sent{font-size:18px}
@@ -281,6 +283,7 @@ function dueSort(list) {
   return due.concat(fresh, later);
 }
 function order(keep) {
+  if (S.solo != null) { S.order = [S.solo]; S.pos = 0; return; }
   const prevId = keep ? S.order[S.pos] : null, prevPos = S.pos;
   if (S.mode === '데일리') S.order = dailyList();
   else if (S.mode === '복습') S.order = reviewList(S.cat);
@@ -292,8 +295,17 @@ function order(keep) {
   const at = S.order.indexOf(prevId);
   S.pos = S.order.length ? (at >= 0 ? at + 1 : prevPos) % S.order.length : 0;
 }
-function setMode(m) { S.mode = m; S.cat = ''; try { localStorage.setItem('jp-mode', m); S.cat = localStorage.getItem('jp-cat-' + m) || ''; } catch (e) {} if (S.cat && !CATS[m].includes(S.cat)) S.cat = ''; if (m === '쓰기' && !S.cat) S.cat = '데일리'; S.more = false; S.note = ''; order(); render(); }
-function setCat(v) { S.cat = v; try { localStorage.setItem('jp-cat-' + S.mode, v); } catch (e) {} S.more = false; S.note = ''; order(); render(); }
+function writeNow() {
+  const idx = S.order[S.pos]; if (idx == null) return;
+  S.back = { mode: S.mode, cat: S.cat, order: S.order.slice(), pos: S.pos };
+  S.mode = '쓰기'; S.solo = idx; S.order = [idx]; S.pos = 0; S.more = false; S.note = ''; clearInk(); render();
+}
+function backToCard() {
+  const b = S.back; S.solo = null; S.back = null; if (!b) { order(); render(); return; }
+  S.mode = b.mode; S.cat = b.cat; S.order = b.order; S.pos = Math.min(b.pos, Math.max(0, b.order.length - 1)); S.more = false; S.note = ''; render();
+}
+function setMode(m) { S.solo = null; S.back = null; S.mode = m; S.cat = ''; try { localStorage.setItem('jp-mode', m); S.cat = localStorage.getItem('jp-cat-' + m) || ''; } catch (e) {} if (S.cat && !CATS[m].includes(S.cat)) S.cat = ''; if (m === '쓰기' && !S.cat) S.cat = '데일리'; S.more = false; S.note = ''; order(); render(); }
+function setCat(v) { S.solo = null; S.back = null; S.cat = v; try { localStorage.setItem('jp-cat-' + S.mode, v); } catch (e) {} S.more = false; S.note = ''; order(); render(); }
 function modeCount(m) {
   if (m === '데일리') return dailyList().length;
   if (m === '복습') return reviewList().length;
@@ -310,6 +322,7 @@ function filters() {
     b.setAttribute('aria-pressed', S.mode === m ? 'true' : 'false');
     f.append(b);
   });
+  if (S.solo != null) { f.append(btn('← 카드로 돌아가기', 'back', backToCard)); return f; }
   if (CATS[S.mode].length) {
     const sel = el('select'); sel.setAttribute('aria-label', S.mode === '쓰기' ? '쓸 카드' : '분류');
     if (S.mode !== '쓰기') {
@@ -450,7 +463,9 @@ function render() {
     if (S.hideMean) mean.append(el('span', 'hid', '뜻을 떠올려 보세요'), btn('뜻 보기', '', () => setHide(false)));
     else mean.append(el('span', '', c.mean), btn('뜻 숨기기', '', () => setHide(true)));
     const sent = c.type === '문장';
-    body.append(tags, el('div', 'word jp' + (sent ? ' sent' : ''), c.word), read, mean);
+    const wordEl = el('div', 'word jp' + (sent ? ' sent' : ''), c.word);
+    if (sent) body.append(tags, wordEl, read, mean);
+    else { const wr = el('div', 'wrow'); wr.append(wordEl, btn('쓰기', '', writeNow, c.word + ' 쓰기 연습')); body.append(tags, wr, read, mean); }
     const hasMore = c.kanji.length || c.ex.length || c.memo || c.hint || c.key || c.mem.length || c.origin;
     if (hasMore) body.append(btn(S.more ? '자세히 접기' : '자세히 보기 (예문·한자·읽는 법)', 'link', () => { S.more = !S.more; render(); }));
     card.append(body);
@@ -459,7 +474,7 @@ function render() {
   const acts = el('div', 'acts'); acts.append(btn('몰라요 (다시)', '', () => mark(false)), btn('알아요', 'pri', () => mark(true)));
   card.append(acts);
   const foot = el('div', 'foot');
-  const base = S.mode === '데일리' ? dailyFoot() + ' · 알아요 2번이면 외운 걸로 쳐요' : S.mode === '복습' ? '알아요를 2번 연속 누르면 복습에서 빠져요' : S.mode === '쓰기' ? '흐린 글씨 위에 마우스로 따라 써 보세요' : '복습 ' + S.counts.due + ' · 새 ' + (c.kana ? '글자' : S.mode) + ' ' + S.counts.fresh + ' · 나중에 ' + S.counts.later;
+  const base = S.mode === '데일리' ? dailyFoot() + ' · 알아요 2번이면 외운 걸로 쳐요' : S.mode === '복습' ? '알아요를 2번 연속 누르면 복습에서 빠져요' : S.mode === '쓰기' ? (S.solo != null ? '다 썼으면 위의 카드로 돌아가기를 눌러요' : '흐린 글씨 위에 마우스로 따라 써 보세요') : '복습 ' + S.counts.due + ' · 새 ' + (c.kana ? '글자' : S.mode) + ' ' + S.counts.fresh + ' · 나중에 ' + S.counts.later;
   foot.append(el('span', S.noteErr ? 'err' : '', S.note || base));
   card.append(foot);
   app.append(card);
@@ -499,7 +514,7 @@ function drawPad() {
   if (!pad$ || !pad$.cv.isConnected) return;
   const { cv, c } = pad$;
   const doc = cv.ownerDocument, win = doc.defaultView || window;
-  const chars = Array.from(c.word.replace(/\s/g, ''));
+  const chars = Array.from(c.word.replace(/[\s〜~]/g, '') || c.word);
   const par = cv.parentNode, pcs = win.getComputedStyle(par);
   const avail = Math.max(160, (par.clientWidth || 360) - (parseFloat(pcs.paddingLeft) || 0) - (parseFloat(pcs.paddingRight) || 0) - 2);
   let cell = c.type === '문장' ? (S.big ? 72 : 52) : (S.big ? 132 : 92);
